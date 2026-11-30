@@ -8,6 +8,9 @@ uniform vec3 shadowLightPosition;
 uniform vec3 fogColor;
 uniform float rainStrength;
 uniform float far;
+uniform vec3 cameraPosition;
+uniform float frameTimeCounter;
+uniform int heldBlockLightValue;        // light level of the item in the main hand (torch = 14)
 uniform int moonPhase;                 // 0 full ... 4 new ... 7
 uniform mat4 gbufferModelViewInverse;
 
@@ -63,13 +66,48 @@ void lightColors(out vec3 direct, out vec3 ambientSky) {
 #endif
 }
 
-vec3 blockLightColor(float blockLm) {
-    // Vanilla block light falls off linearly per block; a steeper curve keeps torches local.
-    float b = blockLm * blockLm * (0.4 + 0.6 * blockLm);
-#if defined(DIM_NETHER)
-    return vec3(1.00, 0.55, 0.28) * b * 2.2 * BLOCKLIGHT_BRIGHTNESS;
+vec3 blockLightTint() {
+#if BLOCKLIGHT_COLOR == 0
+    return vec3(1.00, 0.62, 0.32);          // warm (torch/fire)
+#elif BLOCKLIGHT_COLOR == 1
+    return vec3(1.00, 0.80, 0.60);          // neutral
 #else
-    return vec3(1.00, 0.62, 0.32) * b * 2.0 * BLOCKLIGHT_BRIGHTNESS;
+    return vec3(0.80, 0.88, 1.00);          // cold (LED-like)
+#endif
+}
+
+// Slow random torch flicker, the same for the whole scene (no per-light data in 1.8).
+float blockLightFlicker() {
+#ifdef BLOCKLIGHT_FLICKER
+    float t = frameTimeCounter;
+    return 1.0 + 0.05 * sin(t * 9.1) * sin(t * 4.3 + 1.7) + 0.03 * sin(t * 23.0);
+#else
+    return 1.0;
+#endif
+}
+
+// Block light level the player's held light source adds at a position (vanilla-like falloff:
+// one level per block). 0 when nothing glowing is held.
+float handLight(vec3 playerPos) {
+#ifdef HANDHELD_LIGHT
+    float level = float(heldBlockLightValue);
+    if (level <= 0.0) return 0.0;
+    return saturate((level - length(playerPos)) / 15.0);
+#else
+    return 0.0;
+#endif
+}
+
+vec3 blockLightColor(float blockLm) {
+    // Vanilla block light falls off linearly per block; a steeper curve keeps light local, the
+    // bright core near the source gets an extra push ("hot spot") so lamps read as light sources.
+    // Like a point light: dim far away, a bright hot core within ~2 blocks of the source
+    // (lightmap 1.0 = at the source, -1/15 per block).
+    float b = pow(blockLm, 3.0) * 1.3 + pow(blockLm, 12.0) * 1.8;
+#if defined(DIM_NETHER)
+    return vec3(1.00, 0.55, 0.28) * b * 1.2 * BLOCKLIGHT_BRIGHTNESS * blockLightFlicker();
+#else
+    return blockLightTint() * b * BLOCKLIGHT_BRIGHTNESS * blockLightFlicker();
 #endif
 }
 
@@ -110,6 +148,7 @@ vec3 shade(vec3 albedo, vec3 normal, vec2 lm, vec3 playerPos, float material, fl
     if (material == MAT_FOLIAGE) NdotL = 0.35 + 0.65 * NdotL;   // thin plants: light passes through
 
     vec3 transmit = directTransmittance(normal, lm, playerPos, material, NdotL, dither);
+    lm.x = max(lm.x, handLight(playerPos));
 
     vec3 ambient = ambientSky * lm.y * lm.y * (0.75 + 0.25 * normal.y);
 #if defined(DIM_NETHER)

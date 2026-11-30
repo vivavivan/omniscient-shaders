@@ -2,8 +2,6 @@
 // Replaces the vanilla sky geometry entirely (its dome/void seam showed as a line at the horizon).
 // Requires: common.glsl, lighting.glsl.
 
-uniform vec3 cameraPosition;
-uniform float frameTimeCounter;
 uniform sampler2D noisetex;
 const int noiseTextureResolution = 256;
 

@@ -48,7 +48,7 @@ void main() {
     normalPlayer = normalize(mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal));
     material = MAT_DEFAULT;
 #ifdef GB_TERRAIN
-    material = foliageMaterial(mc_Entity.x);
+    material = terrainMaterial(mc_Entity.x);
 #endif
 #ifdef GB_HAND
     material = MAT_HAND;

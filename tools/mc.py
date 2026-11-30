@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.path.join(ROOT, "build", "shots")
 GAME_PROCESS = "java"
 
-KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15, "p": 35}
+KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15, "p": 35, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25}
 
 
 def osa(script):
@@ -190,6 +190,25 @@ def fps_shot(name, settle=4.0):
     return path
 
 
+LOG = os.path.expanduser("~/.lunarclient/profiles/1.8/logs/latest.log")
+
+
+def place(x, y, z, block, inside_own_structure=False):
+    """Place a block only where there is air (checked with /testforblock), so test setups never
+    overwrite the player's terrain. inside_own_structure=True skips the check for blocks of a
+    structure the tool built itself (e.g. the floating test room)."""
+    if not inside_own_structure:
+        size = os.path.getsize(LOG)
+        cmd(f"/testforblock {x} {y} {z} air")
+        time.sleep(0.4)
+        with open(LOG, errors="replace") as fh:
+            fh.seek(size)
+            new = fh.read()
+        if f"Successfully found the block at {x},{y},{z}" not in new:
+            sys.exit(f"refusing to place {block} at {x} {y} {z}: not air")
+    cmd(f"/setblock {x} {y} {z} {block}")
+
+
 # name -> list of chat commands, then wait seconds before the screenshot
 SCENES = {
     "noon":    (["/time set 6000", "/weather clear"], 2.0),
@@ -228,6 +247,8 @@ if __name__ == "__main__":
         click(float(args[0]), float(args[1]))
     elif action == "reload":
         reload_shaders()
+    elif action == "place":
+        place(args[0], args[1], args[2], " ".join(args[3:]))
     elif action == "scroll":
         scroll(int(args[0]))
     elif action == "combo":

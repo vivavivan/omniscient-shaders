@@ -60,7 +60,9 @@ vec3 shaftTransmittance(vec3 sp) {
   #ifdef COLORED_SHADOWS
     float withGlass = shadow2D(shadowtex0, c).x;
     if (opaque - withGlass < 0.01) return vec3(opaque);
-    return vec3(withGlass) + (opaque - withGlass) * glassTint(texture2D(shadowcolor0, c.xy));
+    // Light that passed through stained glass scatters VL_GLASS_BOOST times more: the colored
+    // cone glows like tinted fog (BLISS-style), white daylight stays a subtle haze.
+    return vec3(withGlass) + (opaque - withGlass) * glassTint(texture2D(shadowcolor0, c.xy)) * VL_GLASS_BOOST;
   #else
     return vec3(opaque);
   #endif
@@ -73,9 +75,19 @@ vec3 volumetricLight(vec3 playerPos, bool isSky, float dither) {
     vec3 dir = playerPos / max(dist, 1e-4);
     float rayLen = isSky ? shadowDistance * 0.5 : min(dist, shadowDistance * 0.9);
 
-    // Indoors (little sky light at the eye) the air is dustier and rays are short: without a
-    // boost, shafts through windows would be invisible.
-    float indoor = 1.0 - smoothstep(0.25, 0.85, float(eyeBrightnessSmooth.y) / 240.0);
+    // Enclosed spaces (rooms, caves, dense forest): the air is dustier and rays are short, so
+    // without a boost shafts through windows would be invisible. "Enclosed" = the space around the
+    // camera is in shadow, tested in the shadow map (same for every pixel; a skylight-based test
+    // failed for rooms with glass roofs, which let sky light in).
+    float lit = 0.0;
+    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 3.0, 0.5,  0.0, 1.0))).xyz), vec3(0.333));
+    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4(-3.0, 0.5,  0.0, 1.0))).xyz), vec3(0.333));
+    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 0.5,  3.0, 1.0))).xyz), vec3(0.333));
+    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 0.5, -3.0, 1.0))).xyz), vec3(0.333));
+    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 2.0,  0.0, 1.0))).xyz), vec3(0.333));
+    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 0.0,  0.0, 1.0))).xyz), vec3(0.333));
+    float indoor = 1.0 - smoothstep(0.35, 0.85, lit / (6.0 * VL_GLASS_BOOST * 0.35 + 6.0 * 0.65) * 1.0);
+    indoor = max(indoor, 1.0 - smoothstep(0.25, 0.85, float(eyeBrightnessSmooth.y) / 240.0));
   #if defined(DIM_END)
     float sigma = 0.006;
   #else

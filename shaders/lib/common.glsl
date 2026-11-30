@@ -9,9 +9,16 @@
 #endif
 
 // Material ids written to colortex2.b (value = id / 10)
+#ifdef DIM_OVERWORLD
+  #define DIM_IS_OVERWORLD 1.0
+#else
+  #define DIM_IS_OVERWORLD 0.0
+#endif
 #define MAT_DEFAULT 0.0
 #define MAT_FOLIAGE 1.0
 #define MAT_HAND    2.0
+#define MAT_EMISSIVE 3.0                 // glowstone, torches, lamps, fire ...
+#define MAT_LAVA    4.0
 
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2  saturate(vec2 x)  { return clamp(x, vec2(0.0), vec2(1.0)); }
@@ -45,4 +52,13 @@ float foliageMaterial(float id) {
         id == 161.0 || id == 175.0 || id == 59.0 || id == 106.0 || id == 83.0 || id == 141.0 ||
         id == 142.0 || id == 39.0 || id == 40.0 || id == 115.0) return MAT_FOLIAGE;
     return MAT_DEFAULT;
+}
+
+// Light-emitting blocks (1.8 numeric ids): glowstone, torch, redstone torch (lit), jack o'lantern,
+// sea lantern, fire, redstone lamp (lit), furnace (lit), beacon, redstone ore (lit), end rod-like.
+float terrainMaterial(float id) {
+    if (id == 10.0 || id == 11.0) return MAT_LAVA;
+    if (id == 89.0 || id == 50.0 || id == 76.0 || id == 91.0 || id == 169.0 || id == 51.0 ||
+        id == 124.0 || id == 62.0 || id == 138.0 || id == 74.0) return MAT_EMISSIVE;
+    return foliageMaterial(id);
 }

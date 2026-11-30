@@ -55,7 +55,42 @@ void main() {
         float material = floor(data.b * 10.0 + 0.5);
         float dither = interleavedGradientNoise(gl_FragCoord.xy);
 
+        vec3 albedoLin = color;
         color = shade(color, normal, data.rg, playerPos, material, dither);
+
+  #ifdef EMISSIVE_BLOCKS
+        // Light sources glow by themselves (and bloom). Torches/fire: only the bright part of the
+        // texture (flame, not the stick). Lava: slow animated hot/cool patches.
+        if (material == MAT_EMISSIVE || material == MAT_LAVA) {
+            float luma = dot(albedo.rgb, vec3(0.3, 0.55, 0.15));
+            float mask = material == MAT_LAVA ? 1.0 : smoothstep(0.35, 0.85, luma);
+            float e = EMISSIVE_STRENGTH * mask;
+            vec3 emitColor = albedoLin;
+            if (material == MAT_LAVA) {
+                // Dark crust, glowing veins: emission follows texture brightness steeply, the color
+                // is saturated toward deep orange/red; slow animated hot patches on top.
+                vec2 wp = (playerPos + cameraPosition).xz;
+                float heat = noise2D(wp * 0.35 + frameTimeCounter * 0.04) * 0.6
+                           + noise2D(wp * 1.1 - frameTimeCounter * 0.07) * 0.4;
+                float veins = pow(luma, 3.0);
+                emitColor = pow(albedoLin, vec3(1.6)) * vec3(1.0, 0.75, 0.55);
+                e = EMISSIVE_STRENGTH * LAVA_BRIGHTNESS * (0.25 + 2.5 * veins) * (0.6 + 0.8 * heat);
+                color = color * 0.3;                                  // crust: dark, not lit
+            }
+            color += emitColor * e * blockLightFlicker();
+        }
+  #endif
+
+  #ifdef BLOCKLIGHT_HAZE
+        // Air around light sources glows faintly (cheap stand-in for volumetric block light): the
+        // light at the surface, scattered over the visible distance, strongest in the dark.
+        {
+            float dist = length(playerPos);
+            float blk = max(data.r, handLight(playerPos));
+            float dark = 1.0 - smoothstep(0.2, 0.9, data.g) * float(DIM_IS_OVERWORLD);
+            color += blockLightColor(blk) * (1.0 - exp(-dist * 0.06)) * 0.06 * BLOCKLIGHT_HAZE_STRENGTH * dark;
+        }
+  #endif
         if (material != MAT_HAND) color = applyFog(color, playerPos);
 
 #if DEBUG_VIEW == 1

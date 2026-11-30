@@ -45,6 +45,14 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define SUN_BRIGHTNESS 1.4            // [0.8 1.0 1.2 1.4 1.6 1.8 2.0 2.5 3.0]
 #define AMBIENT_BRIGHTNESS 1.0        // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define BLOCKLIGHT_BRIGHTNESS 1.0     // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define BLOCKLIGHT_COLOR 0            // [0 1 2] 0 warm, 1 neutral, 2 cold
+#define BLOCKLIGHT_FLICKER            // Torch light flickers slightly
+#define HANDHELD_LIGHT                // Held torches, glowstone, lava buckets... light up the surroundings
+#define EMISSIVE_BLOCKS               // Light sources (glowstone, torches, lava, lamps) glow and bloom
+#define EMISSIVE_STRENGTH 3.0         // [1.0 2.0 3.0 4.0 6.0 8.0]
+#define LAVA_BRIGHTNESS 1.0           // [0.5 0.75 1.0 1.5 2.0 3.0]
+#define BLOCKLIGHT_HAZE               // The air around light sources glows faintly in the dark
+#define BLOCKLIGHT_HAZE_STRENGTH 1.0  // [0.5 1.0 1.5 2.0 3.0]
 #define MIN_LIGHT 0.015               // [0.0 0.005 0.01 0.015 0.02 0.03 0.05]
 
 // ---- Atmosphere ---------------------------------------------------------------
@@ -54,6 +62,7 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define VL_SAMPLES 12                 // [6 8 12 16 24 32]
 #define VL_DENSITY 1.0                // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define VL_STRENGTH 1.0               // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define VL_GLASS_BOOST 3.0            // [1.0 2.0 3.0 4.0 6.0 8.0] How strongly light through stained glass colors the air
 
 // ---- Post ---------------------------------------------------------------------
 #define EXPOSURE 1.0                  // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6 2.0]
