@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### 2026-11-30 – Step 10: water behind water (proper fix), water shadows, molten lava
+- **Water behind water:** every water surface blends a cheap version of itself (body color + sky reflection, no sun glint) into the scene image; composite removes the nearest surface's own layer again before shading it, so farther water stays visible without double-counting.
+- **Water shadows:** water is written into the shadow map with a marker; ground below and behind water gets a light blue-tinted shade (`Water Shadows`, needs Colored Shadows). Volumetric light treats it as plain light (no tinted fog).
+- **Molten lava** (`Molten Lava`, on by default): the pixel texture is replaced by slowly flowing, domain-warped noise – glowing orange melt with drifting dark crust; side faces flow downward.
+
 ### 2026-11-30 – Step 9: water behind water, opacity
-- **Fix:** water seen through other water vanished (composite only knows the nearest water surface, and water wrote nothing into the scene image). Every water surface now adds a thin layer of its body color to the scene, so farther water shows through nearer water.
+- First attempt at water seen through other water (thin body-color layer); replaced in step 10.
 - Water is a bit less see-through by default; new option `Water Opacity`. Water color presets moved to `lib/water.glsl`.
 - Not implemented on purpose: making invisible players visible (e.g. as a refraction silhouette). 1.8 does not render them at all, and on servers like Hypixel this would be an unfair (ESP-like) advantage.
 

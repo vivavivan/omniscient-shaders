@@ -67,6 +67,22 @@ void main() {
             float e = EMISSIVE_STRENGTH * mask;
             vec3 emitColor = albedoLin;
             if (material == MAT_LAVA) {
+  #ifdef LAVA_PROCEDURAL
+                // Molten mass instead of the pixel texture: domain-warped noise flowing slowly,
+                // cooler dark crust drifting on bright orange-yellow melt. Side faces flow down.
+                vec3 wpos = playerPos + cameraPosition;
+                float tt = frameTimeCounter;
+                vec2 pl = abs(normal.y) > 0.5 ? wpos.xz : vec2(wpos.x + wpos.z, wpos.y + tt * 0.6);
+                float detail = 1.0 - smoothstep(16.0, 96.0, length(playerPos));
+                float warp = fbm(pl * 0.45 + vec2(tt * 0.020, -tt * 0.015), detail);
+                float h = fbm(pl * 0.9 + warp * 2.2 + vec2(-tt * 0.035, tt * 0.025), detail);
+                float heat = smoothstep(0.36, 0.70, h);
+                vec3 melt = mix(vec3(0.95, 0.16, 0.015), vec3(1.0, 0.36, 0.035), smoothstep(0.6, 1.0, heat));
+                vec3 crust = vec3(0.10, 0.022, 0.010);
+                emitColor = mix(vec3(0.35, 0.04, 0.005), melt, heat);
+                e = EMISSIVE_STRENGTH * LAVA_BRIGHTNESS * (0.06 + 0.55 * heat * heat);
+                color = shade(crust, normal, data.rg, playerPos, material, dither) * (1.0 - heat);
+  #else
                 // Dark crust, glowing veins: emission follows texture brightness steeply, the color
                 // is saturated toward deep orange/red; slow animated hot patches on top.
                 vec2 wp = (playerPos + cameraPosition).xz;
@@ -76,6 +92,7 @@ void main() {
                 emitColor = pow(albedoLin, vec3(1.6)) * vec3(1.0, 0.75, 0.55);
                 e = EMISSIVE_STRENGTH * LAVA_BRIGHTNESS * (0.25 + 2.5 * veins) * (0.6 + 0.8 * heat);
                 color = color * 0.3;                                  // crust: dark, not lit
+  #endif
             }
             color += emitColor * e * blockLightFlicker();
         }

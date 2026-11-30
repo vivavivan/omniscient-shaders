@@ -62,7 +62,9 @@ vec4 shaftLight(vec3 sp) {
   #ifdef COLORED_SHADOWS
     float withGlass = shadow2D(shadowtex0, c).x;
     if (opaque - withGlass < 0.01) return vec4(0.0, 0.0, 0.0, opaque);
-    return vec4((opaque - withGlass) * glassTint(texture2D(shadowcolor0, c.xy)), withGlass);
+    vec4 sc = texture2D(shadowcolor0, c.xy);
+    if (sc.a > 0.99) return vec4(0.0, 0.0, 0.0, withGlass + (opaque - withGlass) * (1.0 - 0.4 * WATER_SHADOW));
+    return vec4((opaque - withGlass) * glassTint(sc), withGlass);
   #else
     return vec4(0.0, 0.0, 0.0, opaque);
   #endif

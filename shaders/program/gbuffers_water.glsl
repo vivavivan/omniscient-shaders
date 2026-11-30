@@ -177,11 +177,13 @@ void main() {
     // OWN alpha. Data buffers must therefore write alpha = 1 (src*1 + dst*0 = exact value);
     // an alpha > 1 here multiplied the data (water turned white).
     vec3 viewNormal = normalize(mat3(gbufferModelView) * wn);
-    // A thin layer of the water body color goes into the scene image. composite only knows the
-    // nearest water surface; without this layer, water seen *through* other water vanished.
-    // It also makes the water a little less see-through (reference look: Sildur's).
-    vec3 bodyColor = waterScatterColor() * scatterLight * 1.4;
-    gl_FragData[0] = vec4(bodyColor, WATER_OPACITY);
+    // Cheap version of this water surface (body color + sky reflection) blended into the scene
+    // image. composite only shades the *nearest* water surface, so water behind other water would
+    // otherwise vanish; composite subtracts the nearest surface's own layer again (same formula).
+    vec3 Rl = vec3(R.x, max(abs(R.y), 0.08), R.z);
+    vec3 layerRefl = skyReflection(normalize(Rl)) * skyVis * 0.7 * waterReflTint();   // no sun glint: sparkles through water
+    vec3 layer = mix(waterScatterColor() * scatterLight * 1.4, layerRefl, fresnel);
+    gl_FragData[0] = vec4(layer, isEyeInWater == 1 ? 0.0 : WATER_LAYER_ALPHA);
     // fresnel doubles as the "is water" flag in composite (> 0): never exactly 0.
     gl_FragData[1] = vec4(encodeNormal(viewNormal), max(fresnel, 0.002), 1.0);
     gl_FragData[2] = vec4(spec, scatterLight, skyVis, 1.0);

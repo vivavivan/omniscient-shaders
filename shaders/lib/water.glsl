@@ -17,3 +17,7 @@ vec3 waterScatterColor() { return vec3(0.015, 0.055, 0.030); }
 vec3 waterReflTint()     { return vec3(0.88, 1.00, 0.88); }
 #endif
 
+
+// Coverage of the cheap water layer every water surface writes into the scene image (see
+// gbuffers_water / composite). composite removes the nearest surface's own layer again.
+const float WATER_LAYER_ALPHA = 0.5;

@@ -28,6 +28,7 @@ uniform sampler2D shadowcolor0;
 // Light filter of the translucent block nearest to the sun (shadowcolor0). Stained glass textures
 // are mostly see-through, so the raw color is weak: alpha boosted and color saturated.
 vec3 glassTint(vec4 sc) {
+    if (sc.a > 0.99) return mix(vec3(1.0), vec3(0.5, 0.68, 0.8), WATER_SHADOW);    // water
     vec3 c = pow(toLinear(sc.rgb), vec3(1.3));
     c /= max(max(c.r, max(c.g, c.b)), 1e-3);                // keep the hue, not the darkness
     return mix(vec3(1.0), c, saturate(sc.a * 2.5 * GLASS_TINT_STRENGTH));

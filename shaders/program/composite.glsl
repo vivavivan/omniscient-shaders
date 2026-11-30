@@ -172,6 +172,23 @@ void main() {
         if (floorDepth < depth0) { refrUV = texcoord; floorDepth = texture2D(depthtex1, texcoord).x; }
         vec3 floorColor = texture2D(colortex0, refrUV).rgb;
 
+        // Reflection: sky (+ sun glint) unless SSR finds scene geometry.
+        vec3 Rv = reflect(normalize(viewPos), n);
+        vec3 Rp = mat3(gbufferModelViewInverse) * Rv;
+        // Grazing reflections would show the almost white horizon; a rough surface averages over
+        // a cone that reaches higher, bluer sky -> tilt the lookup up a little.
+        Rp.y = max(abs(Rp.y), 0.08);
+        vec3 direct, ambientSky;
+        lightColors(direct, ambientSky);
+        vec3 reflSky = (skyReflection(normalize(Rp)) * waterData.b * 0.7 + direct * waterData.r * 2.5) * waterReflTint();
+        vec3 bodyLight = waterScatterColor() * waterData.g * 1.4;
+        // Remove this surface's own cheap layer from the scene behind it (gbuffers_water blended it
+        // in with WATER_LAYER_ALPHA). Layers of water farther away stay -> they remain visible.
+        if (isEyeInWater == 0 && texture2D(colortex3, refrUV).z > 0.0) {
+            vec3 layer = mix(bodyLight, (reflSky - direct * waterData.r * 2.5 * waterReflTint()), fresnel);
+            floorColor = max((floorColor - layer * WATER_LAYER_ALPHA) / (1.0 - WATER_LAYER_ALPHA), vec3(0.0));
+        }
+
         float thickness = max(linearize(floorDepth) - surfaceDist, 0.0);
         // Vertical faces (waterfalls, sides of flowing water) are thin: whatever is behind them is
         // seen through ~1 block of water, not through the whole distance to it.
@@ -181,20 +198,13 @@ void main() {
         if (vertical) thickness = min(thickness, 1.0);
         vec3 T = exp(-waterAbsorption() * thickness);
         vec3 under = floorColor * T + waterScatterColor() * waterData.g * (vec3(1.0) - T);
+        under = mix(under, bodyLight, WATER_OPACITY);                // a bit less see-through
         if (vertical && isEyeInWater == 0) {
             // Falling water is turbulent and full of air: mostly opaque, light blue-white foam.
             under = mix(under, vec3(0.55, 0.68, 0.78) * waterData.g * 0.22, 0.85);
         }
 
-        // Reflection: sky (+ sun glint) unless SSR finds scene geometry.
-        vec3 Rv = reflect(normalize(viewPos), n);
-        vec3 Rp = mat3(gbufferModelViewInverse) * Rv;
-        // Grazing reflections would show the almost white horizon; a rough surface averages over
-        // a cone that reaches higher, bluer sky -> tilt the lookup up a little.
-        Rp.y = max(abs(Rp.y), 0.08);
-        vec3 direct, ambientSky;
-        lightColors(direct, ambientSky);
-        vec3 refl = (skyReflection(normalize(Rp)) * waterData.b * 0.7 + direct * waterData.r * 2.5) * waterReflTint();
+        vec3 refl = reflSky;
   #ifdef WATER_REFLECTIONS
         // No SSR on falling water: sideways rays only hit random terrain and the turbulent surface
         // would not mirror it anyway.

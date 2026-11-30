@@ -33,6 +33,7 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define WATER_WAVE_STRENGTH 1.0       // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_WAVE_SPEED 1.0          // [0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_CLARITY 1.0             // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define WATER_SHADOW 0.5             // [0.0 0.25 0.5 0.75 1.0] How much water shades the ground below/behind it (needs Colored Shadows)
 #define WATER_COLOR 0                 // [0 1 2] 0 blue, 1 turquoise, 2 green
 #define WATER_OPACITY 0.35            // [0.0 0.15 0.25 0.35 0.5 0.65 0.8] Water body layer: higher = less see-through
 #define WATER_TEXTURE 0.0             // [0.0 0.25 0.5 0.75 1.0] How much the vanilla water texture shows in reflections
@@ -51,6 +52,7 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define HANDHELD_LIGHT                // Held torches, glowstone, lava buckets... light up the surroundings
 #define EMISSIVE_BLOCKS               // Light sources (glowstone, torches, lava, lamps) glow and bloom
 #define EMISSIVE_STRENGTH 3.0         // [1.0 2.0 3.0 4.0 6.0 8.0]
+#define LAVA_PROCEDURAL               // Lava as a flowing molten mass instead of the vanilla texture
 #define LAVA_BRIGHTNESS 1.0           // [0.5 0.75 1.0 1.5 2.0 3.0]
 #define BLOCKLIGHT_HAZE               // The air around light sources glows faintly in the dark
 #define BLOCKLIGHT_HAZE_STRENGTH 1.0  // [0.5 1.0 1.5 2.0 3.0]

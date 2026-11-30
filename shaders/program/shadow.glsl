@@ -24,10 +24,12 @@ void main() {
 uniform sampler2D texture;
 
 void main() {
-    // Water should not darken or tint the sea floor (caustics come later).
-    if (isWater > 0.5) discard;
+    // Water: light blue filter, alpha 1.0 marks it as water for the lookups (stained glass alpha
+    // is always < 1). Its depth goes into shadowtex0 like other translucents.
+    if (isWater > 0.5) { gl_FragData[0] = vec4(0.6, 0.8, 0.9, 1.0); return; }
     vec4 color = texture2D(texture, texcoord) * glcolor;
     if (color.a < 0.1) discard;
+    color.a = min(color.a, 0.98);
     gl_FragData[0] = color;
 }
 #endif

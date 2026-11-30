@@ -124,3 +124,7 @@ option.END_FOG_DENSITY=End-Nebel
 option.shadowDistanceRenderMul=Schatten-Renderdistanz
 option.WATER_OPACITY=Wasser-Deckkraft
 option.WATER_OPACITY.comment=Wie stark die Wasserfarbe den Untergrund überdeckt. Höher = weniger durchsichtig.
+option.WATER_SHADOW=Wasserschatten
+option.WATER_SHADOW.comment=Wie stark Wasser den Boden darunter abdunkelt und färbt. Braucht farbige Schatten.
+option.LAVA_PROCEDURAL=Flüssige Lava
+option.LAVA_PROCEDURAL.comment=Lava als fließende, glühende Masse statt der Pixeltextur.

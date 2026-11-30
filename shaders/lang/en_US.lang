@@ -124,3 +124,7 @@ option.END_FOG_DENSITY=End Fog
 option.shadowDistanceRenderMul=Shadow Render Distance
 option.WATER_OPACITY=Water Opacity
 option.WATER_OPACITY.comment=How much of the water body color covers what is behind/under the water. Higher = less see-through.
+option.WATER_SHADOW=Water Shadows
+option.WATER_SHADOW.comment=How much water shades and tints the ground below it. Needs Colored Shadows.
+option.LAVA_PROCEDURAL=Molten Lava
+option.LAVA_PROCEDURAL.comment=Lava as a flowing, glowing molten mass instead of the pixel texture.
