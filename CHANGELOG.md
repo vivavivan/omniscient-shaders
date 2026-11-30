@@ -2,63 +2,53 @@
 
 ## [Unreleased]
 
-### 2026-11-30 – Schritt 6: Performance, volumetrisches Licht, Lens Flare, Mond, Regenreflexionen
-- **Performance 20 → 150 FPS (Limit):** Ursache war nicht die GPU-Last. Apples GL-über-Metal hat keinen festen Alpha-Test für Shader mit mehreren Ausgaben und fällt dafür bei *jedem* Draw-Call auf seinen CPU-Renderer zurück (`gleFallbackBegin` im Profil). Fix: `alphaTest.<programm>=off` für alle Programme (Alpha-Test passiert ohnehin im Shader per `discard`). Gemessen mit Sichtweite 32, 1728×1084: HIGH 150, ULTRA 149–150 (FPS-Limit des Nutzers: 150). Zum Vergleich in derselben Szene: Shader aus 150, Sildur's Vibrant 1.51 Extreme-VL 17–19.
-- `shadowDistanceRenderMul=1.0`: nur Chunks innerhalb der Schattendistanz landen in der Shadow Map.
-- **Volumetrisches Licht** (`composite1`): Ray-March durch die Shadow Map mit In-Scattering-Integral, Henyey-Greenstein-Phase, dichtere Luft morgens/abends/bei Regen, Innenraum-Boost über `eyeBrightnessSmooth` (sonst sind Lichtstrahlen durch Fenster unsichtbar). **Farbig durch Buntglas** (Luft und Boden). Optionen: an/aus, Qualität (Schritte), Luftdichte, Stärke.
-- **Buntglas-Schatten** kräftiger: Farbton gesättigt, Alpha verstärkt (gemeinsame Funktion `glassTint` für Boden und Luft).
-- **Lens Flare:** 6 Geisterbilder entlang der Sonne-Bildmitte-Achse, optional Halo-Ring und anamorpher Streifen; nur wenn die Sonnenscheibe sichtbar ist (3×3 Tiefen-Test). Optionen: an/aus, Stärke, Stil (0–2).
-- **Sonne** standardmäßig 1,5× größer (Optionen bis 3×).
-- **Mond prozedural** (`moon=false`): Kugel-Schattierung mit **Mondphasen** (`moonPhase`), Maria und Krater aus Rauschen, Erdschein, Halo; verdeckt die Sterne dahinter. Mondlicht folgt der Phase. Optionen: Mondgröße, Mondhelligkeit.
-- **Regenreflexionen** („Raytracing“): bei Regen werden freiliegende Oberseiten nass/dunkler und spiegeln per Screen-Space-Raytracing; Pfützen (Rauschmaske in Weltkoordinaten) sind fast Spiegel. Optionen: an/aus, Pfützenmenge.
-- **Wasser-Fix „weißes Eis“:** In-Wasser-Streuung war ~4× zu hell, Uferblick (streifend) zeigte fast nur den hellen Wolkenhorizont. Streuung gesenkt, Absorption erhöht, Fresnel-Deckel 0,4, Reflexions-Himmel mit dünneren Wolken, Vanilla-Wassertextur moduliert die Reflexion. Neue Debug-Ansichten 9 (Reflexion/4) und 10 (Wasserkörper).
-- Tools: `tools/bench.py` (FPS-/Screenshot-Messung mit temporären Optionen, stellt die Nutzer-Optionen danach wieder her), `mc.py fps|combo|scroll|click` (Klicks nur nach Screenshot-Bestätigung, dass ein Menü offen ist).
+### 2026-11-30 – Step 7: water rework, light sources, Nether/End, English
+- **Water (reference: Sildur's Vibrant 1.51 Extreme, judged in game):**
+  - Root cause of the long-standing "pale/white water": OptiFine M6 ignores `blend.<program>.<buffer>`, so the water data buffers were alpha-blended with their own alpha (> 1) and multiplied. Data buffers now always write alpha 1; the sky reflection is computed in `composite`.
+  - Blue, clean, reflective river look: stronger absorption, blue body color, blue-tinted reflections, calmer waves. Color presets (blue / turquoise / green), optional vanilla texture detail.
+  - Waterfalls and the sides of flowing water are treated as thin (glassy instead of an opaque dark block) and get downward-scrolling streaks; flowing water surfaces drift downhill.
+  - Underwater: dense blue fog (adjustable), the world above is visible through the surface (blue-tinted), total internal reflection only at grazing angles, vanilla overlay off. Fixed: the surface seen from below used the wrong normal orientation (looked like a solid wall).
+  - SSR with non-linear step distribution (sharper close reflections).
+- **Light sources:** emissive blocks (glowstone, torches, lamps, sea lanterns, fire, …) glow and bloom; lava has a dark crust with glowing, slowly animated veins; block light with a bright core near the source, color temperature (warm/neutral/cold), subtle flicker; handheld light (torch/glowstone in hand); faint light haze around light sources in the dark. All options can be toggled/tuned.
+- **Volumetric light:** "colored air" boost for light through stained glass (`VL_GLASS_BOOST`); enclosed-space detection now uses the shadow map around the camera (the sky-light test failed for rooms with glass roofs).
+- **Nether:** fog with an orange glow toward the lava sea, warmer and brighter ambient light, adjustable fog density and lava glow.
+- **End:** procedural void sky with purple/teal nebulae and stars, darker light and violet fog.
+- **Portals:** nether portals glow; fixed portals being invisible (zero vertex alpha).
+- Docs and changelog translated to English; screenshots in `docs/screenshots/`.
+- Tools: `mc.py place` (only places blocks into air), `hold` (walk), hotbar keys; `bench.py NAME OPT=VAL` for screenshots/FPS with temporary options.
 
-### 2026-11-30 – Schritt 5: Sonne, Bloom, Lichtstrahlen
-- **Sonne:** größere Scheibe mit weichem Rand, Randverdunklung (Limb Darkening), Korona; Helligkeit abhängig von der Sonnenhöhe, damit sie bei Sonnenauf-/-untergang orange bleibt statt weiß zu clippen. Neue Option `Sonnengröße`.
-- **Bloom** (`composite1`): aus den Mipmaps von colortex0 (LOD-Bias statt Extension), 3×3-Tent pro Stufe gegen Block-Artefakte, energieerhaltend (kein grauer Schleier).
-- **Lichtstrahlen (God Rays):** Screen-Space vom Sonnenpunkt aus, mit Dither. Optionen für Stärke/Qualität; Profile: ab MEDIUM.
-- Im Spiel geprüft: Morgen (Glow ohne Artefakte), Sonnenaufgang (warmes Licht, rosa-goldener Himmel).
+### 2026-11-30 – Step 6: performance, volumetric light, lens flare, moon, rain reflections
+- **Performance 20 → 150 FPS (frame cap):** Apple's GL-over-Metal has no fixed-function alpha test for shaders with multiple outputs and falls back to its CPU renderer for every such draw call. Fix: `alphaTest.<program>=off` for all programs (alpha test in the shader via `discard`). Measured at render distance 32, 1728×1084: HIGH 150, ULTRA 149–150 (vs. Sildur's Vibrant 1.51 Extreme-VL: 17–19 in the same scene).
+- `shadowDistanceRenderMul=1.0`: only chunks within the shadow distance go into the shadow map.
+- **Volumetric light:** shadow-map ray march with in-scattering integral, Henyey–Greenstein phase, thicker air at sunrise/sunset and in rain, colored by stained glass.
+- **Lens flare:** ghosts along the sun–center axis, optional halo and anamorphic streak; only when the sun disk is visible.
+- **Sun** 1.5× bigger by default; **moon** procedural with phases, maria/craters, earthshine and halo; moonlight follows the phase.
+- **Rain reflections:** wet, darker ground and puddles with screen-space reflections.
 
-### 2026-11-30 – Schritt 4: Ingame-Review mit Automatisierung
-- **Testwerkzeug** `tools/mc.py`: Claude steuert das Spiel selbst (Chat-Befehle, F1/F3, F3+R-Shader-Reload, Fenster-Screenshots). Nur Tastatur, keine Mausklicks (ein verfehlter Klick würde in der Welt angreifen/abbauen). Befehle nur mit layout-sicheren Zeichen (deutsches Layout: `~`/`@` sind Dead Keys).
-- **Belichtung:** Mittag war überbelichtet → Sonne 3.0 → 1.4, Himmelslicht gesenkt; Himmel/Wolken unabhängig vom Sonnen-Regler.
-- **Fix:** On/Off-Optionen (`SHADOWS`, `CLOUDS`, `STARS`, `WATER_REFLECTIONS`) wurden von OptiFine M6 als „Invalid option“ verworfen, weil sie nur per `#if defined(...)` benutzt wurden. M6 erkennt nur `#ifdef`. Neue Lint-Regel in `tools/check.py`.
-- **Wasser neu:** glatte analytische Wellen (keine „Alufolie“ mehr), Fresnel gedeckelt; Wasser schreibt Daten statt zu blenden, `composite` kombiniert Refraktion, Absorption pro Farbkanal (türkis, dunkler mit Tiefe), Streuung, Reflexion (SSR/Himmel) und Unterwasser-Nebel.
-- **Fix:** Flussbett war schwarz: Skylight-Höhlenerkennung gilt nur noch außerhalb der Shadow Map.
-- **Fix:** Legacy-Alpha-Test verwarf Wasser-Fragmente (`alphaTest.gbuffers_water=off`).
-- **Regen:** helle, transparente Tropfen statt dunkler Striche.
-- Debug-Ansichten 6–8 (Flussbett, Wassertiefe, Wasserpuffer).
-- Hinweis aus dem Test: Spiel lief mit Smooth Lighting AUS (Ursache für „ein Schatten pro Block“) → auf Maximum gestellt.
+### 2026-11-30 – Step 5: sun, bloom, god rays
+- Sun disk with limb darkening and corona; bloom from the mip chain (energy conserving); screen-space god rays.
 
-### 2026-11-30 – Schritt 3: Himmel, Wasser, Fixes nach erstem Ingame-Test
-- **Fix Nether-Flackern:** NaN durch `normalize(0)` der Lichtrichtung abgesichert, NaN-Schutz im `final`.
-- **Fix Horizontlinie:** Vanilla-Himmel ersetzt durch prozeduralen Himmel (Gradient, Dämmerungsband, Mie-Glühen, Sonnenscheibe, Sterne, 2D-Wolken). Nebel nimmt die Himmelsfarbe am Horizont an.
-- **Fix Schattenmuster pro Block (Shadow Acne):** Bias skaliert jetzt mit Filterradius; neue Option `Schatten-Bias`.
-- **End:** eigenes Licht/Nebel; Lichtrichtung = Richtung der Shadow Map.
-- **Wasser:** Wellen-Normalen, Fresnel, Himmels- und Sonnenspiegelung (mit Schatten), Absorption nach Wassertiefe.
-- **Reflexionen:** Screen-Space-Reflections auf Wasser (composite), Profile MEDIUM–ULTRA.
-- Tools: `tools/render_previews.py` rendert Shader-Funktionen offline mit dem Apple-Treiber (z. B. Himmel zu 5 Tageszeiten).
+### 2026-11-30 – Step 4: in-game review with automation
+- `tools/mc.py` drives the game (chat commands, F1/F3, F3+R reload, screenshots).
+- Exposure fixes; on/off options fixed for OptiFine M6 (`#ifdef` only), lint rule in `tools/check.py`.
+- Water writes data instead of blending; `composite` combines refraction, absorption, scattering, reflection and underwater fog.
+- Rain drawn as bright translucent streaks.
 
-### 2026-11-30 – Schritt 1: minimale Pipeline
-- Generisches Forward-gbuffers-Programm (Textur × Vertexfarbe × Lightmap, Alpha-Test im Shader, Distanznebel).
-- `final` kopiert `colortex0` auf den Bildschirm.
-- Eigene Wrapper für Overworld, Nether (`world-1`) und End (`world1`), generiert durch `tools/gen_wrappers.py`.
-- Menü: Profil-Auswahl, Distanznebel, Debug-Ansicht (Lightmap / Dimensions-Färbung); Sprachen en_US und de_DE.
-- Profile POTATO, LOW, MEDIUM, HIGH, ULTRA angelegt (noch Platzhalter).
-- Tests: `tools/check.py` kompiliert und linkt alle Programme × Profile × Dimensionen mit dem echten Apple-Treiber und mit glslang. Status: 0 Fehler.
+### 2026-11-30 – Step 3: sky, water, fixes after the first in-game test
+- Nether flicker (NaN from `normalize(0)`) fixed; procedural sky replaces the vanilla sky (no horizon seam); shadow acne bias; End lighting uses the shadow-map light direction; first water and SSR.
 
-## Bekannte Probleme
-| # | Problem | Status |
+### 2026-11-30 – Steps 1–2: pipeline and shadows
+- Generic gbuffers program, per-dimension wrappers (`tools/gen_wrappers.py`), menu and profiles POTATO–ULTRA, English and German language files.
+- Deferred lighting, shadow mapping with distortion and Vogel-disk PCF, colored shadows.
+- `tools/check.py` compiles and links every program × profile × dimension with the real Apple driver and with glslang.
+
+## Known issues
+| # | Issue | Status |
 |---|---|---|
-| 1 | Noch keine eigenen Effekte; das Bild sollte ungefähr wie Vanilla aussehen | gewollt (Schritt 1) |
-| 2 | Ob der Shadow-Pass im End läuft, ist ungetestet | offen, kommt mit den Schatten |
-| 3 | `blend.shadow` für mehrere Glasschichten ist ungetestet | offen |
-| 4 | Ob Lunar mit voller Retina-Auflösung rendert, ist unklar | offen |
-| 5 | End: Schatten ändern sich beim Drehen | vermutlich OptiFine `shadowClipFrustrum=true`, Test ausstehend |
-| 6 | Wolken haben am Horizont kein Mipmapping → werden dort ausgeblendet | bewusst |
-| 7 | Lens Flare und volumetrisches Licht | erledigt (Schritt 6) |
-| 8 | Nur 17–25 FPS bei Sichtweite 32 + Profil High | behoben (Alpha-Test-Fallback), jetzt 150 FPS-Limit |
-| 10 | VL hat leichtes Rauschmuster (12 Schritte + Dither, kein temporaler Filter) | bewusst; höhere Qualität im Menü |
-| 11 | Lens Flare ignoriert Wolken vor der Sonne | offen |
-| 9 | `program.shadow.enabled=SHADOWS` wurde nicht geparst (Folge von „Invalid option“) | behoben, Log seit 17:03 fehlerfrei |
+| 1 | End: shadows may change while turning on the spot | suspected OptiFine `shadowClipFrustrum`; not yet confirmed |
+| 2 | Clouds have no mipmapping at the horizon and are faded out there | by design |
+| 3 | Volumetric light shows a slight noise pattern (no temporal filter) | higher quality setting reduces it |
+| 4 | Lens flare ignores clouds in front of the sun | open |
+| 5 | Screen-space reflections cannot show objects outside the screen (falls back to sky) | inherent to SSR |
+| 6 | Block light has no direction/shadows (1.8 only provides a light level) | inherent; approximated by hot core, haze and emissive glow |
+| 7 | Several stained-glass layers: only the layer nearest to the sun colors the light | open |
