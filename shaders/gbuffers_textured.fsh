@@ -3,3 +3,4 @@
 #define FSH
 #define DIM_OVERWORLD
 #include "/program/gbuffers_generic.glsl"
+/* DRAWBUFFERS:012 */

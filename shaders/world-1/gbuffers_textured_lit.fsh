@@ -3,3 +3,4 @@
 #define FSH
 #define DIM_NETHER
 #include "/program/gbuffers_generic.glsl"
+/* DRAWBUFFERS:012 */

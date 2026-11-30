@@ -1,4 +1,4 @@
-// final: copy the scene buffer to the screen (minimal pipeline, step 1).
+// final: exposure + tonemapping + gamma.
 
 #include "/lib/common.glsl"
 
@@ -14,7 +14,18 @@ void main() {
 #ifdef FSH
 uniform sampler2D colortex0;
 
+// ACES filmic curve, fitted approximation by Krzysztof Narkowicz (2015).
+vec3 tonemapACES(vec3 x) {
+    return saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+}
+
 void main() {
-    gl_FragColor = vec4(texture2D(colortex0, texcoord).rgb, 1.0);
+    vec3 hdr = texture2D(colortex0, texcoord).rgb * EXPOSURE;
+#if DEBUG_VIEW == 0
+    vec3 ldr = tonemapACES(hdr);
+#else
+    vec3 ldr = saturate(hdr);
+#endif
+    gl_FragColor = vec4(toGamma(ldr), 1.0);
 }
 #endif

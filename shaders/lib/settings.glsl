@@ -1,8 +1,33 @@
 // Omniscient Shaders – user options.
-// OptiFine builds the in-game menu from these #define lines:
-//   "#define NAME value // [v1 v2 ...]"  -> value list
-//   "#define NAME // comment" / "//#define NAME // comment" -> on/off toggle
-// Keep every option in this file so the menu, profiles and tools/check.py stay in sync.
+// OptiFine builds the in-game menu from these lines:
+//   "#define NAME value // [v1 v2 ...]"          -> value list
+//   "#define NAME // comment" / "//#define NAME" -> on/off toggle
+//   "const int/float name = v; // [v1 v2 ...]"   -> OptiFine engine constants
+// Keep every option in this file so menu, profiles and tools/check.py stay in sync.
 
-#define VANILLA_FOG          // Distance fog (temporary, until the atmosphere pass exists)
-#define DEBUG_VIEW 0         // [0 1 2] 0 = off, 1 = lightmap, 2 = dimension tint
+// ---- Shadows ------------------------------------------------------------------
+#define SHADOWS                       // Sun/moon shadows
+const int shadowMapResolution = 2048; // [1024 1536 2048 3072 4096 6144 8192]
+const float shadowDistance = 128.0;   // [64.0 96.0 128.0 160.0 192.0 256.0 320.0]
+const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0 20.0 25.0 30.0 40.0]
+#define SHADOW_SAMPLES 16             // [1 4 8 12 16 24 32]
+#define SHADOW_SOFTNESS 1.0           // [0.5 0.75 1.0 1.5 2.0 3.0]
+#define SHADOW_DISTORT 0.85           // [0.70 0.75 0.80 0.85 0.90 0.95]
+#define COLORED_SHADOWS               // Light through stained glass takes its color
+#define GLASS_TINT_STRENGTH 1.0       // [0.5 0.75 1.0 1.25 1.5]
+
+// ---- Lighting -----------------------------------------------------------------
+#define SUN_BRIGHTNESS 3.0            // [1.5 2.0 2.5 3.0 3.5 4.0 5.0]
+#define AMBIENT_BRIGHTNESS 1.0        // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define BLOCKLIGHT_BRIGHTNESS 1.0     // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define MIN_LIGHT 0.015               // [0.0 0.005 0.01 0.015 0.02 0.03 0.05]
+
+// ---- Atmosphere ---------------------------------------------------------------
+#define FOG                           // Distance fog
+#define FOG_START 0.65                // [0.3 0.4 0.5 0.6 0.65 0.7 0.8 0.9]
+
+// ---- Post ---------------------------------------------------------------------
+#define EXPOSURE 1.0                  // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6 2.0]
+
+// ---- Debug --------------------------------------------------------------------
+#define DEBUG_VIEW 0                  // [0 1 2 3 4 5] 0 off, 1 lightmap, 2 dimension, 3 normals, 4 shadows, 5 shadow color

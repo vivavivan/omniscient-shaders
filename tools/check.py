@@ -43,6 +43,7 @@ FIXED_MACROS = [
 
 INCLUDE_RE = re.compile(r'^\s*#include\s+"([^"]+)"')
 DEFINE_OPT_RE = re.compile(r'^(\s*)(//)?\s*#define\s+([A-Za-z_][A-Za-z0-9_]*)(\s+([^\s/]+))?(.*)$')
+CONST_OPT_RE = re.compile(r'^(\s*)const\s+(int|float)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);(.*)$')
 GL_ERR_RE = re.compile(r'(ERROR|WARNING): (\d+):(\d+): (.*)')
 
 
@@ -78,6 +79,12 @@ def collect_options():
     for path in all_source_files():
         with open(path) as fh:
             for line in fh:
+                c = CONST_OPT_RE.match(line)
+                if c:
+                    allowed = re.search(r'//\s*\[([^\]]*)\]', c.group(5))
+                    if allowed:
+                        opts[c.group(3)] = (c.group(4).strip(), allowed.group(1).split())
+                    continue
                 m = DEFINE_OPT_RE.match(line)
                 if not m:
                     continue
@@ -136,6 +143,13 @@ class Expander:
         return self.files.index(rel)
 
     def apply_option(self, line):
+        c = CONST_OPT_RE.match(line)
+        if c and c.group(3) in self.settings and c.group(3) in self.options:
+            want = self.settings[c.group(3)]
+            allowed = self.options[c.group(3)][1]
+            if allowed and want not in allowed:
+                raise ValueError(f"profile sets {c.group(3)}={want}, not in {allowed}")
+            return f"{c.group(1)}const {c.group(2)} {c.group(3)} = {want};{c.group(5)}"
         m = DEFINE_OPT_RE.match(line)
         if not m:
             return line

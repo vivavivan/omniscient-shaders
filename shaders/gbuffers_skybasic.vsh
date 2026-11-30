@@ -3,6 +3,5 @@
 #define VSH
 #define DIM_OVERWORLD
 #define GB_NO_TEXTURE
-#define GB_NO_LIGHTMAP
-#define GB_NO_FOG
+#define GB_UNLIT
 #include "/program/gbuffers_generic.glsl"

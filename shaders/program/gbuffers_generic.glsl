@@ -1,30 +1,60 @@
-// Generic forward gbuffers program (minimal pipeline, step 1).
+// Generic gbuffers program.
 // Wrapper defines: VSH or FSH, a DIM_* macro, and optionally
 //   GB_NO_TEXTURE   - geometry without texture (sky, lines)
-//   GB_NO_LIGHTMAP  - unlit geometry (sky, clouds, glint, spider eyes)
-//   GB_NO_FOG       - skip fog (sky)
+//   GB_UNLIT        - not lit by the deferred pass (sky, clouds); written as plain color
+//   GB_OVERLAY      - only adds color on top of lit geometry (glint, spider eyes): colortex0 only
+//   GB_FORWARD      - runs after the deferred pass (translucents, weather): lit right here
 //   GB_ENTITY_COLOR - apply entityColor (hurt/creeper flash)
+//   GB_TERRAIN      - has mc_Entity block ids
+//   GB_HAND         - first-person hand
+//
+// Deferred programs write: colortex0 = albedo (gamma), colortex1 = player-space normal,
+// colortex2 = (block light, sky light, material/10, lit flag).
+// Forward programs write linear lit color to colortex0.
+// The DRAWBUFFERS comment is emitted per program by tools/gen_wrappers.py (OptiFine reads it as
+// plain text, independent of #if branches, so it must not live in shared code).
 
 #include "/lib/common.glsl"
+#ifdef GB_FORWARD
+  #include "/lib/shadow.glsl"
+  #include "/lib/lighting.glsl"
+#endif
 
 varying vec2 texcoord;
 varying vec2 lmcoord;
 varying vec4 glcolor;
-varying float fogDist;
+varying vec3 normalPlayer;
+varying vec3 playerPos;
+varying float material;
 
 #ifdef VSH
+#ifdef GB_TERRAIN
+attribute vec4 mc_Entity;
+#endif
+#ifndef GB_FORWARD
+uniform mat4 gbufferModelViewInverse;
+#endif
+
 void main() {
-    gl_Position = ftransform();
+    vec4 viewPos = gl_ModelViewMatrix * gl_Vertex;
+    gl_Position = gl_ProjectionMatrix * viewPos;
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
-    lmcoord  = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
+    lmcoord  = remapLightmap((gl_TextureMatrix[1] * gl_MultiTexCoord1).xy);
     glcolor  = gl_Color;
-    fogDist  = length((gl_ModelViewMatrix * gl_Vertex).xyz);
+    playerPos = (gbufferModelViewInverse * viewPos).xyz;
+    normalPlayer = normalize(mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal));
+    material = MAT_DEFAULT;
+#ifdef GB_TERRAIN
+    material = foliageMaterial(mc_Entity.x);
+#endif
+#ifdef GB_HAND
+    material = MAT_HAND;
+#endif
 }
 #endif
 
 #ifdef FSH
 uniform sampler2D texture;
-uniform sampler2D lightmap;
 #ifdef GB_ENTITY_COLOR
 uniform vec4 entityColor;
 #endif
@@ -37,24 +67,33 @@ void main() {
 #ifdef GB_ENTITY_COLOR
     color.rgb = mix(color.rgb, entityColor.rgb, entityColor.a);
 #endif
-#ifndef GB_NO_LIGHTMAP
-    color.rgb *= texture2D(lightmap, lmcoord).rgb;
-#endif
     // OptiFine M6 has no alphaTestRef uniform: alpha test in the shader.
     if (color.a < 0.1) discard;
 
-#if defined(VANILLA_FOG) && !defined(GB_NO_FOG)
-    float fog = saturate((fogDist - gl_Fog.start) * gl_Fog.scale);
-    color.rgb = mix(color.rgb, gl_Fog.color.rgb, fog);
-#endif
+    vec3 n = normalPlayer;
+    if (dot(n, n) < 0.01) n = vec3(0.0, 1.0, 0.0);              // particles etc. without normals
+    n = normalize(n);
 
-#if DEBUG_VIEW == 1 && !defined(GB_NO_LIGHTMAP)
-    color.rgb = vec3(lmcoord, 0.0);
-#elif DEBUG_VIEW == 2
-    color.rgb *= dimensionDebugColor();
-#endif
+#if defined(GB_FORWARD)
+    float dither = interleavedGradientNoise(gl_FragCoord.xy);
+    vec3 lit = shade(toLinear(color.rgb), n, lmcoord, playerPos, material, dither);
+    lit = applyFog(lit, playerPos);
+  #if DEBUG_VIEW == 2
+    lit *= dimensionDebugColor();
+  #endif
+    gl_FragData[0] = vec4(lit, color.a);
 
-/* DRAWBUFFERS:0 */
+#elif defined(GB_OVERLAY)
     gl_FragData[0] = color;
+
+#else
+    gl_FragData[0] = color;
+    gl_FragData[1] = vec4(n * 0.5 + 0.5, 1.0);
+  #ifdef GB_UNLIT
+    gl_FragData[2] = vec4(0.0, 0.0, 0.0, 0.0);
+  #else
+    gl_FragData[2] = vec4(lmcoord, material * 0.1, 1.0);
+  #endif
+#endif
 }
 #endif

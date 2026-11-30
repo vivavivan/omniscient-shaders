@@ -5,10 +5,44 @@ profile.MEDIUM=Mittel
 profile.HIGH=Hoch
 profile.ULTRA=Ultra
 
-option.VANILLA_FOG=Distanznebel
-option.VANILLA_FOG.comment=Einfacher Distanznebel (vorübergehend, bis die Atmosphäre implementiert ist).
+screen.SHADOWS_SCREEN=Schatten
+screen.LIGHTING_SCREEN=Beleuchtung
+screen.ATMOSPHERE_SCREEN=Atmosphäre
+screen.POST_SCREEN=Nachbearbeitung
+
+option.SHADOWS=Schatten
+option.SHADOWS.comment=Echtzeit-Schatten von Sonne und Mond. Aus = kein Schatten-Durchgang.
+option.COLORED_SHADOWS=Farbige Schatten
+option.COLORED_SHADOWS.comment=Licht durch gefärbtes Glas nimmt dessen Farbe an.
+option.shadowMapResolution=Schattenauflösung
+option.shadowMapResolution.comment=Höher = schärfere Schatten, kostet Grafikspeicher und Leistung.
+option.shadowDistance=Schattendistanz
+option.shadowDistance.comment=Wie weit Schatten gezeichnet werden (Blöcke). Große Werte kosten CPU.
+option.SHADOW_SAMPLES=Schatten-Filterproben
+option.SHADOW_SAMPLES.comment=Proben für weiche Schattenkanten. 1 = harte Kanten.
+option.SHADOW_SOFTNESS=Schattenweichheit
+option.SHADOW_DISTORT=Schattenverzerrung
+option.SHADOW_DISTORT.comment=Höher = schärfere Schatten in deiner Nähe, unschärfer in der Ferne.
+option.GLASS_TINT_STRENGTH=Glasfärbung Stärke
+option.sunPathRotation=Sonnenbahn-Winkel
+
+option.SUN_BRIGHTNESS=Sonnenlicht-Helligkeit
+option.AMBIENT_BRIGHTNESS=Himmelslicht-Helligkeit
+option.BLOCKLIGHT_BRIGHTNESS=Blocklicht-Helligkeit
+option.MIN_LIGHT=Minimales Licht
+option.MIN_LIGHT.comment=Helligkeit bei völliger Dunkelheit (Höhlen).
+
+option.FOG=Nebel
+option.FOG_START=Nebelbeginn
+option.FOG_START.comment=Anteil der Sichtweite, ab dem der Nebel beginnt.
+
+option.EXPOSURE=Belichtung
+
 option.DEBUG_VIEW=Debug-Ansicht
 option.DEBUG_VIEW.comment=Zeigt interne Daten statt des fertigen Bildes.
 value.DEBUG_VIEW.0=Aus
 value.DEBUG_VIEW.1=Lightmap
 value.DEBUG_VIEW.2=Dimensions-Färbung
+value.DEBUG_VIEW.3=Normalen
+value.DEBUG_VIEW.4=Schatten
+value.DEBUG_VIEW.5=Schattenfarbe

@@ -4,3 +4,4 @@
 #define DIM_END
 #define GB_ENTITY_COLOR
 #include "/program/gbuffers_generic.glsl"
+/* DRAWBUFFERS:012 */
