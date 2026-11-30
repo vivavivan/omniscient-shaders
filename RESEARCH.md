@@ -32,8 +32,8 @@ Stand: 2026-11-30 · Zielsystem: MacBook Pro, Apple M4 Max, macOS 26.x, Lunar Cl
 | OptiFine-Version | `OptiFine_1.8.9_HD_U_M6_pre2`, Build `20211101-204933` | ✅ Log + `Config.class` in `~/.lunarclient/offline/multiver/OptiFine_v1_8.jar` |
 | Java | Azul Zulu 17.0.18, `Mac OS X (aarch64)` | ✅ Log |
 | LWJGL | 2.9.4 | ✅ Log |
-| Shaderpack-Ordner | `~/.lunarclient/profiles/1.8/shaders/` (dort liegen deine BSL/Sildur/Complementary-Zips) | ✅ |
-| Shader-Einstellungen | `~/.lunarclient/profiles/1.8/optionsshaders.txt` (`shaderPack=…`) | ✅ |
+| Shaderpack-Ordner | **`~/Library/Application Support/minecraft/shaderpacks/`** (Lunar 1.8.9 nutzt das normale Minecraft-Verzeichnis; im Spiel geprüft). `~/.lunarclient/profiles/1.8/shaders/` wird **nicht** gelesen | ✅ (korrigiert 2026-11-30) |
+| Shader-Einstellungen | `~/Library/Application Support/minecraft/optionsshaders.txt` (`shaderPack=…`) | ✅ |
 | Spiel-Logs | `~/.lunarclient/profiles/1.8/logs/*.log.gz` (archiviert pro Session); laufende Session vermutlich `latest.log` im selben Ordner | ✅ / ⚠️ (latest.log beim ersten Test prüfen) |
 | Launcher-Logs | `~/.lunarclient/logs/launcher/` – für Shader irrelevant | ✅ |
 
