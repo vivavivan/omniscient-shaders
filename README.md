@@ -15,10 +15,11 @@ that setup: Lunar Client / OptiFine 1.8.9, Apple Silicon, and servers like Hypix
 **150 FPS cap on ULTRA** on an M4 Max (render distance 32). In the same scene, Sildur's Vibrant 1.51
 Extreme-VL ran at 17–19 FPS.
 
+![Bed Wars lobby on Hypixel](docs/screenshots/hypixel_bedwars.jpg)
+
 | | |
 |---|---|
-| ![Colored light through stained glass](docs/screenshots/colored_light.jpg) | ![River at sunset](docs/screenshots/river_sunset.jpg) |
-| ![Underwater](docs/screenshots/underwater.jpg) | ![Waterfall and reflections](docs/screenshots/waterfall.jpg) |
+| ![Colored light through stained glass](docs/screenshots/colored_light.jpg) | ![Underwater](docs/screenshots/underwater.jpg) |
 | ![Nether](docs/screenshots/nether.jpg) | ![End](docs/screenshots/end.jpg) |
 
 ## Features
