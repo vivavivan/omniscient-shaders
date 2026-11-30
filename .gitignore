@@ -2,3 +2,4 @@
 *.o
 tools/glprobe/glinfo
 /build/
+/build/
