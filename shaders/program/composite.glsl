@@ -22,6 +22,8 @@ void main() {
 
 #ifdef FSH
 uniform sampler2D colortex0;
+uniform sampler2D colortex1;
+uniform sampler2D colortex2;
 uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 uniform int isEyeInWater;
@@ -31,6 +33,8 @@ uniform sampler2D depthtex1;
 uniform mat4 gbufferProjection;
 uniform mat4 gbufferProjectionInverse;
 uniform float near;
+uniform float wetness;                  // rainStrength, smoothed over ~10 s by OptiFine
+uniform mat4 gbufferModelView;
 
 vec3 decodeNormal(vec2 enc) {
     vec2 f = enc * 4.0 - 2.0;
@@ -90,14 +94,54 @@ vec3 traceSSR(vec3 viewPos, vec3 dir, float dither) {
 }
 
 // Absorption per block of water (red goes first -> turquoise, darker with depth).
-vec3 waterAbsorption() { return vec3(0.34, 0.095, 0.065) / WATER_CLARITY; }
-vec3 waterScatterColor() { return vec3(0.015, 0.065, 0.080); }
+vec3 waterAbsorption() { return vec3(0.55, 0.16, 0.11) / WATER_CLARITY; }
+// Single-scattering albedo toward the viewer: small. Most sunlight goes down into the water,
+// so open water looks dark blue-green from above (at 4x this it looked pale cyan).
+vec3 waterScatterColor() { return vec3(0.004, 0.022, 0.028); }
 
 void main() {
     vec3 color = texture2D(colortex0, texcoord).rgb;
     vec4 water = texture2D(colortex3, texcoord);
     float depth0 = texture2D(depthtex0, texcoord).x;
     float dither = interleavedGradientNoise(gl_FragCoord.xy);
+
+#ifdef RAIN_REFLECTIONS
+  #if defined(DIM_OVERWORLD)
+    // Wet ground: while it rains, sky-exposed upward faces darken and reflect; puddles (noise
+    // mask in world space) become near mirrors. Same SSR as water.
+    vec4 gdata = texture2D(colortex2, texcoord);
+    if (water.z <= 0.0 && wetness > 0.01 && depth0 < 1.0 && gdata.a > 0.5) {
+        vec3 nP = normalize(texture2D(colortex1, texcoord).xyz * 2.0 - 1.0);
+        float material = floor(gdata.b * 10.0 + 0.5);
+        float exposed = smoothstep(0.80, 0.95, gdata.g) * smoothstep(0.85, 0.98, nP.y);
+        if (exposed > 0.0 && material != MAT_HAND && material != MAT_FOLIAGE) {
+            vec3 viewPos = viewFromScreen(vec3(texcoord, depth0));
+            vec3 playerPos = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz;
+            vec2 wp = (playerPos + cameraPosition).xz;
+            float puddle = smoothstep(0.55 - PUDDLE_AMOUNT * 0.35, 0.70 - PUDDLE_AMOUNT * 0.35,
+                                      noise2D(wp * 0.9) * 0.7 + noise2D(wp * 3.1) * 0.3);
+            float wet = wetness * exposed;
+            vec3 vn = normalize(mat3(gbufferModelView) * nP);
+            vec3 V = normalize(viewPos);
+            float cosV = saturate(dot(-V, vn));
+            float fresnel = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+            float reflAmount = wet * mix(fresnel * 0.35, mix(0.08, 0.85, fresnel), puddle);
+
+            vec3 Rv = reflect(V, vn);
+            vec3 Rp = mat3(gbufferModelViewInverse) * Rv;
+            Rp.y = abs(Rp.y);
+            vec3 refl = skyReflection(Rp) * gdata.g * gdata.g;
+            vec3 hit = traceSSR(viewPos, Rv, dither);
+            if (hit.z > 0.5) {
+                vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit.xy) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), hit.xy));
+                refl = mix(refl, texture2D(colortex0, hit.xy).rgb, edge.x * edge.y);
+            }
+            color *= 1.0 - wet * mix(0.25, 0.5, puddle);             // wet surfaces are darker
+            color = mix(color, refl, reflAmount);
+        }
+    }
+  #endif
+#endif
 
     if (water.z > 0.0) {
         vec3 viewPos = viewFromScreen(vec3(texcoord, depth0));
@@ -132,6 +176,10 @@ void main() {
         color = mix(under, refl, fresnel);
   #if DEBUG_VIEW == 6
         color = floorColor;
+  #elif DEBUG_VIEW == 9
+        color = refl * 0.25;                       // HDR / 4
+  #elif DEBUG_VIEW == 10
+        color = under;
   #elif DEBUG_VIEW == 7
         color = vec3(thickness / 16.0, floorDepth >= 1.0 ? 1.0 : 0.0, water.z);
   #endif

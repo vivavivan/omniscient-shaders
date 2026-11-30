@@ -107,14 +107,23 @@ void main() {
     float cosV = saturate(dot(-V, wn));
     // Schlick with F0 of water, capped: a perfect mirror at grazing angles hides the water body
     // completely and makes every small wave look like chrome.
-    float fresnel = min(0.02 + 0.98 * pow(1.0 - cosV, 5.0), 0.75);
+    // Cap 0.5: standing at the shore the view is grazing (fresnel 0.4-0.8), and reflecting the
+    // bright sky that strongly made the water read as white ice.
+    float fresnel = min(0.02 + 0.98 * pow(1.0 - cosV, 5.0), 0.4);
     if (isEyeInWater == 1) fresnel *= 0.3;
 
     // Sky reflection (SSR in composite replaces it where scene geometry is hit).
     vec3 R = reflect(V, wn);
-    R.y = abs(R.y);
+    // Grazing reflections would show the almost white horizon; a rough surface averages over a
+    // cone that reaches higher, bluer sky -> tilt the lookup up a little.
+    R.y = max(abs(R.y), 0.08);
+    R = normalize(R);
     float skyVis = lmcoord.y * lmcoord.y;
-    vec3 refl = skyColor(R, false) * skyVis;
+    // Ripples blur the reflection and absorb some light: not a perfect mirror. Stylized darker
+    // than physical, otherwise shore views (grazing, ~40 % sky) read as pale ice. The vanilla
+    // water texture modulates it so the surface keeps visible structure.
+    float texVar = clamp(dot(texture2D(texture, texcoord).rgb, vec3(0.333)) * 1.7, 0.55, 1.35);
+    vec3 refl = skyReflection(R) * skyVis * 0.55 * texVar;
 
     // Sun/moon specular highlight, shadowed (sparkles on the waves).
     vec3 direct, ambientSky;

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 2026-11-30 – Schritt 6: Performance, volumetrisches Licht, Lens Flare, Mond, Regenreflexionen
+- **Performance 20 → 150 FPS (Limit):** Ursache war nicht die GPU-Last. Apples GL-über-Metal hat keinen festen Alpha-Test für Shader mit mehreren Ausgaben und fällt dafür bei *jedem* Draw-Call auf seinen CPU-Renderer zurück (`gleFallbackBegin` im Profil). Fix: `alphaTest.<programm>=off` für alle Programme (Alpha-Test passiert ohnehin im Shader per `discard`). Gemessen mit Sichtweite 32, 1728×1084: HIGH 150, ULTRA 149–150 (FPS-Limit des Nutzers: 150). Zum Vergleich in derselben Szene: Shader aus 150, Sildur's Vibrant 1.51 Extreme-VL 17–19.
+- `shadowDistanceRenderMul=1.0`: nur Chunks innerhalb der Schattendistanz landen in der Shadow Map.
+- **Volumetrisches Licht** (`composite1`): Ray-March durch die Shadow Map mit In-Scattering-Integral, Henyey-Greenstein-Phase, dichtere Luft morgens/abends/bei Regen, Innenraum-Boost über `eyeBrightnessSmooth` (sonst sind Lichtstrahlen durch Fenster unsichtbar). **Farbig durch Buntglas** (Luft und Boden). Optionen: an/aus, Qualität (Schritte), Luftdichte, Stärke.
+- **Buntglas-Schatten** kräftiger: Farbton gesättigt, Alpha verstärkt (gemeinsame Funktion `glassTint` für Boden und Luft).
+- **Lens Flare:** 6 Geisterbilder entlang der Sonne-Bildmitte-Achse, optional Halo-Ring und anamorpher Streifen; nur wenn die Sonnenscheibe sichtbar ist (3×3 Tiefen-Test). Optionen: an/aus, Stärke, Stil (0–2).
+- **Sonne** standardmäßig 1,5× größer (Optionen bis 3×).
+- **Mond prozedural** (`moon=false`): Kugel-Schattierung mit **Mondphasen** (`moonPhase`), Maria und Krater aus Rauschen, Erdschein, Halo; verdeckt die Sterne dahinter. Mondlicht folgt der Phase. Optionen: Mondgröße, Mondhelligkeit.
+- **Regenreflexionen** („Raytracing“): bei Regen werden freiliegende Oberseiten nass/dunkler und spiegeln per Screen-Space-Raytracing; Pfützen (Rauschmaske in Weltkoordinaten) sind fast Spiegel. Optionen: an/aus, Pfützenmenge.
+- **Wasser-Fix „weißes Eis“:** In-Wasser-Streuung war ~4× zu hell, Uferblick (streifend) zeigte fast nur den hellen Wolkenhorizont. Streuung gesenkt, Absorption erhöht, Fresnel-Deckel 0,4, Reflexions-Himmel mit dünneren Wolken, Vanilla-Wassertextur moduliert die Reflexion. Neue Debug-Ansichten 9 (Reflexion/4) und 10 (Wasserkörper).
+- Tools: `tools/bench.py` (FPS-/Screenshot-Messung mit temporären Optionen, stellt die Nutzer-Optionen danach wieder her), `mc.py fps|combo|scroll|click` (Klicks nur nach Screenshot-Bestätigung, dass ein Menü offen ist).
+
 ### 2026-11-30 – Schritt 5: Sonne, Bloom, Lichtstrahlen
 - **Sonne:** größere Scheibe mit weichem Rand, Randverdunklung (Limb Darkening), Korona; Helligkeit abhängig von der Sonnenhöhe, damit sie bei Sonnenauf-/-untergang orange bleibt statt weiß zu clippen. Neue Option `Sonnengröße`.
 - **Bloom** (`composite1`): aus den Mipmaps von colortex0 (LOD-Bias statt Extension), 3×3-Tent pro Stufe gegen Block-Artefakte, energieerhaltend (kein grauer Schleier).
@@ -45,6 +57,8 @@
 | 4 | Ob Lunar mit voller Retina-Auflösung rendert, ist unklar | offen |
 | 5 | End: Schatten ändern sich beim Drehen | vermutlich OptiFine `shadowClipFrustrum=true`, Test ausstehend |
 | 6 | Wolken haben am Horizont kein Mipmapping → werden dort ausgeblendet | bewusst |
-| 7 | Bloom + Lichtstrahlen da; Lens Flare und volumetrisches Licht (Shadow-Raymarch, farbig durch Glas) fehlen noch | geplant |
-| 8 | Nur 17–25 FPS bei Sichtweite 32 + Profil High (Auflösung 1728×1084) | offen, Performance-Analyse folgt |
+| 7 | Lens Flare und volumetrisches Licht | erledigt (Schritt 6) |
+| 8 | Nur 17–25 FPS bei Sichtweite 32 + Profil High | behoben (Alpha-Test-Fallback), jetzt 150 FPS-Limit |
+| 10 | VL hat leichtes Rauschmuster (12 Schritte + Dither, kein temporaler Filter) | bewusst; höhere Qualität im Menü |
+| 11 | Lens Flare ignoriert Wolken vor der Sonne | offen |
 | 9 | `program.shadow.enabled=SHADOWS` wurde nicht geparst (Folge von „Invalid option“) | behoben, Log seit 17:03 fehlerfrei |

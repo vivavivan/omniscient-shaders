@@ -25,6 +25,14 @@ uniform sampler2DShadow shadowtex1;
 uniform sampler2D shadowcolor0;
 #endif
 
+// Light filter of the translucent block nearest to the sun (shadowcolor0). Stained glass textures
+// are mostly see-through, so the raw color is weak: alpha boosted and color saturated.
+vec3 glassTint(vec4 sc) {
+    vec3 c = pow(toLinear(sc.rgb), vec3(1.3));
+    c /= max(max(c.r, max(c.g, c.b)), 1e-3);                // keep the hue, not the darkness
+    return mix(vec3(1.0), c, saturate(sc.a * 2.5 * GLASS_TINT_STRENGTH));
+}
+
 // 0 inside the shadow map, 1 outside (smooth border). Inside, the shadow map is the only
 // authority on occlusion; outside, callers fall back to the skylight heuristic.
 float shadowRangeFade(vec3 playerPos) {
@@ -64,8 +72,7 @@ vec3 shadowLookup(vec3 playerPos, vec3 normal, float NdotL, float dither) {
     float opaque = shadow2D(shadowtex1, coord).x;
   #ifdef COLORED_SHADOWS
     float withGlass = shadow2D(shadowtex0, coord).x;
-    vec4 sc = texture2D(shadowcolor0, coord.xy);
-    vec3 tint = mix(vec3(1.0), toLinear(sc.rgb), saturate(sc.a * 1.6 * GLASS_TINT_STRENGTH));
+    vec3 tint = glassTint(texture2D(shadowcolor0, coord.xy));
     light = vec3(withGlass) + (opaque - withGlass) * tint;
   #else
     light = vec3(opaque);
@@ -81,8 +88,7 @@ vec3 shadowLookup(vec3 playerPos, vec3 normal, float NdotL, float dither) {
         float opaque = shadow2D(shadowtex1, c).x;
   #ifdef COLORED_SHADOWS
         float withGlass = shadow2D(shadowtex0, c).x;
-        vec4 sc = texture2D(shadowcolor0, c.xy);
-        vec3 tint = mix(vec3(1.0), toLinear(sc.rgb), saturate(sc.a * 1.6 * GLASS_TINT_STRENGTH));
+        vec3 tint = glassTint(texture2D(shadowcolor0, c.xy));
         light += vec3(withGlass) + (opaque - withGlass) * tint;
   #else
         light += vec3(opaque);

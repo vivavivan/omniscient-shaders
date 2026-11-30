@@ -70,3 +70,26 @@ option.GODRAYS=God Rays
 option.GODRAYS.comment=Light rays from the sun through trees and terrain.
 option.GODRAYS_STRENGTH=God Ray Strength
 option.GODRAYS_SAMPLES=God Ray Quality
+
+option.MOON_SIZE=Moon Size
+option.MOON_BRIGHTNESS=Moon Brightness
+option.MOON_BRIGHTNESS.comment=Brightness of the moon disk and of moonlight. Moonlight also follows the moon phase.
+option.RAIN_REFLECTIONS=Rain Reflections
+option.RAIN_REFLECTIONS.comment=While it rains, exposed ground gets wet and puddles reflect the scene (screen-space ray tracing).
+option.PUDDLE_AMOUNT=Puddle Amount
+option.VOLUMETRIC_LIGHT=Volumetric Light
+option.VOLUMETRIC_LIGHT.comment=Light shafts in the air, traced through the shadow map. Light through stained glass colors the air. Needs Shadows.
+option.VL_SAMPLES=Volumetric Light Quality
+option.VL_SAMPLES.comment=Ray march steps per pixel. Fewer = faster, more noise.
+option.VL_DENSITY=Air Density
+option.VL_DENSITY.comment=How hazy the air is. Thicker at sunrise/sunset and in rain.
+option.VL_STRENGTH=Volumetric Light Strength
+option.LENS_FLARE=Lens Flare
+option.LENS_FLARE.comment=Ghost reflections and glare when the sun is visible.
+option.LENS_FLARE_STRENGTH=Lens Flare Strength
+option.LENS_FLARE_STYLE=Lens Flare Style
+value.LENS_FLARE_STYLE.0=Ghosts
+value.LENS_FLARE_STYLE.1=Ghosts + Halo
+value.LENS_FLARE_STYLE.2=Cinematic (+ Streak)
+value.DEBUG_VIEW.9=Water Reflection
+value.DEBUG_VIEW.10=Water Body

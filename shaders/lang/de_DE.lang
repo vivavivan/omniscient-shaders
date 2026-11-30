@@ -70,3 +70,26 @@ option.GODRAYS=Lichtstrahlen
 option.GODRAYS.comment=Sonnenstrahlen durch Bäume und Gelände.
 option.GODRAYS_STRENGTH=Lichtstrahlen-Stärke
 option.GODRAYS_SAMPLES=Lichtstrahlen-Qualität
+
+option.MOON_SIZE=Mondgröße
+option.MOON_BRIGHTNESS=Mondhelligkeit
+option.MOON_BRIGHTNESS.comment=Helligkeit der Mondscheibe und des Mondlichts. Das Mondlicht folgt auch der Mondphase.
+option.RAIN_REFLECTIONS=Regenreflexionen
+option.RAIN_REFLECTIONS.comment=Bei Regen wird freiliegender Boden nass und Pfützen spiegeln die Szene (Screen-Space-Raytracing).
+option.PUDDLE_AMOUNT=Pfützenmenge
+option.VOLUMETRIC_LIGHT=Volumetrisches Licht
+option.VOLUMETRIC_LIGHT.comment=Lichtstrahlen in der Luft, durch die Shadow-Map verfolgt. Licht durch gefärbtes Glas färbt die Luft. Benötigt Schatten.
+option.VL_SAMPLES=Qualität volumetrisches Licht
+option.VL_SAMPLES.comment=Schritte pro Pixel. Weniger = schneller, mehr Rauschen.
+option.VL_DENSITY=Luftdichte
+option.VL_DENSITY.comment=Wie dunstig die Luft ist. Dichter bei Sonnenauf-/untergang und bei Regen.
+option.VL_STRENGTH=Stärke volumetrisches Licht
+option.LENS_FLARE=Linsenreflexe
+option.LENS_FLARE.comment=Geisterbilder und Blendung, wenn die Sonne sichtbar ist.
+option.LENS_FLARE_STRENGTH=Stärke Linsenreflexe
+option.LENS_FLARE_STYLE=Stil Linsenreflexe
+value.LENS_FLARE_STYLE.0=Geisterbilder
+value.LENS_FLARE_STYLE.1=Geisterbilder + Halo
+value.LENS_FLARE_STYLE.2=Kinoreif (+ Streifen)
+value.DEBUG_VIEW.9=Wasser-Reflexion
+value.DEBUG_VIEW.10=Wasserkörper

@@ -8,6 +8,7 @@ uniform vec3 shadowLightPosition;
 uniform vec3 fogColor;
 uniform float rainStrength;
 uniform float far;
+uniform int moonPhase;                 // 0 full ... 4 new ... 7
 uniform mat4 gbufferModelViewInverse;
 
 // Direction helpers in player space. Guarded: in the Nether these vectors can be zero and
@@ -25,6 +26,11 @@ vec3 sunDirPlayer() {
 // celestial angle is frozen), otherwise light and shadows disagree.
 vec3 lightDirPlayer() {
     return safeNormalize(mat3(gbufferModelViewInverse) * shadowLightPosition, vec3(0.0, 1.0, 0.0));
+}
+
+// Lit fraction of the moon disk for the current phase (1 full, 0 new).
+float moonIllumination() {
+    return 0.5 + 0.5 * cos(float(moonPhase) * 0.78539816);
 }
 
 float sunElevation() {
@@ -47,7 +53,7 @@ void lightColors(out vec3 direct, out vec3 ambientSky) {
 #else
     float e = sunElevation();
     float day = smoothstep(-0.06, 0.10, e);
-    vec3 moon = vec3(0.32, 0.42, 0.70) * 0.08;
+    vec3 moon = vec3(0.32, 0.42, 0.70) * 0.08 * MOON_BRIGHTNESS * mix(0.25, 1.0, moonIllumination());
     // OptiFine swaps the shadow light between sun and moon at the horizon: fade through zero there.
     float swapFade = smoothstep(0.0, 0.07, abs(e));
     direct = mix(moon, sunColorAt(e) * SUN_BRIGHTNESS, day) * swapFade;

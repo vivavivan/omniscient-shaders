@@ -78,6 +78,9 @@ vec3 drawStars(vec3 dir) {
     vec3 p = floor(dir * 220.0);
     float h = fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
     float star = smoothstep(0.9965, 1.0, h);
+    // hidden behind the moon disk
+    float rm = 0.020 * MOON_SIZE * 1.05;
+    star *= step(dot(dir, -sunDirPlayer()), 1.0 - rm * rm * 0.5);
     return vec3(0.75, 0.85, 1.0) * star * 0.6 * night * (1.0 - rainStrength) * smoothstep(0.0, 0.15, dir.y);
   #endif
 #endif
@@ -105,6 +108,50 @@ vec3 drawSun(vec3 dir) {
     sun += col * exp(-max(ang - radius, 0.0) * 90.0) * 6.0 * (1.0 - disk);
     float vis = (1.0 - rainStrength) * smoothstep(-0.05, 0.02, sunDir.y);
     return sun * vis;
+#else
+    return vec3(0.0);
+#endif
+}
+
+// Procedural moon: sphere-shaded disk with phases (terminator), maria + craters from noise,
+// faint earthshine on the dark side and a soft halo that scales with the lit fraction.
+vec3 drawMoon(vec3 dir) {
+#if defined(DIM_OVERWORLD)
+    vec3 moonDir = -sunDirPlayer();
+    float radius = 0.020 * MOON_SIZE;
+    float cosM = dot(dir, moonDir);
+    float ang = sqrt(max(2.0 - 2.0 * cosM, 0.0));
+    float vis = (1.0 - rainStrength * 0.9) * smoothstep(-0.05, 0.03, moonDir.y);
+    if (vis <= 0.0) return vec3(0.0);
+    float illum = moonIllumination();
+    vec3 halo = vec3(0.55, 0.65, 0.85) * exp(-max(ang - radius, 0.0) * 45.0) * 0.05 * (0.2 + 0.8 * illum);
+    if (ang > radius * 1.05) return halo * vis;
+
+    // Disk coordinates (-1..1): right = along the moon's path, up = perpendicular to it.
+    vec3 right = normalize(cross(vec3(0.0, 0.0, 1.0), moonDir));
+    vec3 up = cross(moonDir, right);
+    vec2 uv = vec2(dot(dir, right), dot(dir, up)) / radius;
+    float r2 = dot(uv, uv);
+    float disk = 1.0 - smoothstep(0.92, 1.0, sqrt(r2));
+    vec3 n = vec3(uv, sqrt(max(1.0 - r2, 0.0)));          // sphere normal, z toward the viewer
+
+    // Surface: dark maria (low frequency) and small craters (high frequency), fixed to the sphere.
+    vec2 st = n.xy / (1.0 + n.z) * 3.0 + 7.0;               // stereographic -> no stretching at the rim
+    // Frequencies chosen so features span several pixels at default size (finer = pixel grain).
+    float maria = smoothstep(0.48, 0.66, noise2D(st * 1.6) * 0.65 + noise2D(st * 3.7) * 0.35);
+    float craters = noise2D(st * 9.0) * 0.6 + noise2D(st * 19.0) * 0.4;
+    float albedo = mix(0.80, 0.36, maria) * mix(0.75, 1.12, craters);
+
+    // Phase: sun direction relative to the viewer. moonPhase 0 = full (lit from the front),
+    // 4 = new. Waxing/waning lights the opposite side.
+    float phi = float(moonPhase) * 0.78539816;
+    vec3 Ls = vec3(sin(phi), 0.0, cos(phi));
+    float lit = smoothstep(-0.04, 0.10, dot(n, Ls));          // soft terminator
+    float lambert = mix(1.0, saturate(dot(n, Ls)) * 0.7 + 0.3, 0.6);
+    float earthshine = 0.03;
+
+    vec3 col = vec3(1.0, 0.97, 0.92) * albedo * (lit * lambert + earthshine) * 0.75 * MOON_BRIGHTNESS;
+    return (col * disk + halo) * vis;
 #else
     return vec3(0.0);
 #endif
@@ -146,9 +193,18 @@ vec4 drawClouds(vec3 dir) {
 // Full sky for a direction. includeSun: false for reflections that add their own specular.
 vec3 skyColor(vec3 dir, bool includeSun) {
     vec3 col = skyBase(dir) + drawStars(dir);
-    if (includeSun) col += drawSun(dir);
+    if (includeSun) col += drawSun(dir) + drawMoon(dir);
     vec4 clouds = drawClouds(dir);
     return mix(col, clouds.rgb, clouds.a);
+}
+
+// Sky as seen in rough reflections (water, puddles). Grazing reflections look at the horizon,
+// where perspective packs the cloud layer into an almost closed, bright (HDR ~2) ceiling; on
+// rippled water that reads as white ice. Ripples blur and thin it out: weaker, darker clouds.
+vec3 skyReflection(vec3 dir) {
+    vec3 col = skyBase(dir) + drawStars(dir);
+    vec4 clouds = drawClouds(dir);
+    return mix(col, clouds.rgb * 0.6, clouds.a * 0.45);
 }
 
 vec3 applyFog(vec3 color, vec3 playerPos) {

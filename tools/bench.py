@@ -2,7 +2,7 @@
 """Measure FPS with temporary shader-option overrides (written to OptiFine's option file,
 then F3+R). The user's own option file is backed up first and restored at the end.
 
-  tools/bench.py NAME [OPTION=VALUE ...]
+  tools/bench.py NAME [OPTION=VALUE ...]     (NAME starting with shot_ -> full screenshot, no F3)
 """
 import os
 import shutil
@@ -32,7 +32,7 @@ def main():
     try:
         mc("reload")
         time.sleep(2)
-        mc("fps", name)
+        mc("shot" if name.startswith("shot_") else "fps", name)
     finally:
         shutil.copy(BACKUP, OPT)                     # always restore
 

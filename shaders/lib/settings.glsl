@@ -25,7 +25,9 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define CLOUD_COVERAGE 0.45           // [0.2 0.3 0.4 0.45 0.5 0.6 0.7 0.8]
 #define CLOUD_HEIGHT 192.0            // [128.0 160.0 192.0 224.0 256.0]
 #define STARS                         // Procedural stars
-#define SUN_SIZE 1.0                  // [0.5 0.75 1.0 1.5 2.0 3.0]
+#define SUN_SIZE 1.5                  // [0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0]
+#define MOON_SIZE 1.5                 // [0.75 1.0 1.25 1.5 2.0 2.5 3.0]
+#define MOON_BRIGHTNESS 1.0           // [0.5 0.75 1.0 1.5 2.0]
 
 // ---- Water --------------------------------------------------------------------
 #define WATER_WAVE_STRENGTH 1.0       // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
@@ -33,6 +35,8 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define WATER_CLARITY 1.0             // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define WATER_REFLECTIONS             // Screen-space reflections on water
 #define SSR_STEPS 24                  // [8 12 16 24 32 48 64]
+#define RAIN_REFLECTIONS              // Wet ground and puddles reflect the scene while it rains
+#define PUDDLE_AMOUNT 0.5             // [0.0 0.25 0.5 0.75 1.0]
 
 // ---- Lighting -----------------------------------------------------------------
 #define SUN_BRIGHTNESS 1.4            // [0.8 1.0 1.2 1.4 1.6 1.8 2.0 2.5 3.0]
@@ -43,6 +47,10 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 // ---- Atmosphere ---------------------------------------------------------------
 #define FOG                           // Distance fog
 #define FOG_START 0.65                // [0.3 0.4 0.5 0.6 0.65 0.7 0.8 0.9]
+#define VOLUMETRIC_LIGHT              // Light shafts through the air (shadow-map ray march, colored by glass)
+#define VL_SAMPLES 12                 // [6 8 12 16 24 32]
+#define VL_DENSITY 1.0                // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define VL_STRENGTH 1.0               // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 
 // ---- Post ---------------------------------------------------------------------
 #define EXPOSURE 1.0                  // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6 2.0]
@@ -51,6 +59,9 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define GODRAYS                       // Light rays from the sun (screen space)
 #define GODRAYS_STRENGTH 1.0          // [0.25 0.5 0.75 1.0 1.25 1.5 2.0]
 #define GODRAYS_SAMPLES 24            // [12 16 24 32 48]
+#define LENS_FLARE                    // Ghosts and glare when looking toward the sun
+#define LENS_FLARE_STRENGTH 1.0       // [0.25 0.5 0.75 1.0 1.5 2.0]
+#define LENS_FLARE_STYLE 1            // [0 1 2] 0 ghosts, 1 ghosts + halo, 2 ghosts + halo + anamorphic streak
 
 // ---- Debug --------------------------------------------------------------------
-#define DEBUG_VIEW 0                  // [0 1 2 3 4 5 6 7 8] 0 off, 1 lightmap, 2 dimension, 3 normals, 4 shadows, 5 shadow color, 6 water floor, 7 water depth, 8 water buffer
+#define DEBUG_VIEW 0                  // [0 1 2 3 4 5 6 7 8 9 10] 0 off, 1 lightmap, 2 dimension, 3 normals, 4 shadows, 5 shadow color, 6 water floor, 7 water depth, 8 water buffer, 9 water reflection, 10 water body
