@@ -37,6 +37,7 @@ PROGRAMS = {
     "gbuffers_weather":      ("gbuffers_generic", ["GB_FORWARD", "GB_WEATHER"],         "0",   None),
     "deferred":              ("deferred",         [],                                   "0",   None),
     "composite":             ("composite",        [],                                   "0",   None),
+    "composite1":            ("composite1",       [],                                   "5",   None),
     "final":                 ("final",            [],                                   None,  None),
 }
 

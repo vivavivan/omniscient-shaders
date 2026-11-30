@@ -61,3 +61,12 @@ option.SSR_STEPS=Reflection Quality
 option.WATER_WAVE_STRENGTH=Wave Strength
 option.WATER_WAVE_SPEED=Wave Speed
 option.WATER_CLARITY=Water Clarity
+
+option.SUN_SIZE=Sun Size
+option.BLOOM=Bloom
+option.BLOOM.comment=Glow around bright light sources.
+option.BLOOM_STRENGTH=Bloom Strength
+option.GODRAYS=God Rays
+option.GODRAYS.comment=Light rays from the sun through trees and terrain.
+option.GODRAYS_STRENGTH=God Ray Strength
+option.GODRAYS_SAMPLES=God Ray Quality

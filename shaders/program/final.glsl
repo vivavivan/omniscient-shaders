@@ -13,6 +13,7 @@ void main() {
 
 #ifdef FSH
 uniform sampler2D colortex0;
+uniform sampler2D colortex5;            // bloom + god rays (composite1)
 
 // ACES filmic curve, fitted approximation by Krzysztof Narkowicz (2015).
 vec3 tonemapACES(vec3 x) {
@@ -20,7 +21,16 @@ vec3 tonemapACES(vec3 x) {
 }
 
 void main() {
-    vec3 hdr = texture2D(colortex0, texcoord).rgb * EXPOSURE;
+    vec3 hdr = texture2D(colortex0, texcoord).rgb;
+#if defined(BLOOM) || defined(GODRAYS)
+    #if DEBUG_VIEW == 0
+      #ifdef BLOOM
+    hdr *= 1.0 - BLOOM_STRENGTH;                       // bloom replaces, not adds
+      #endif
+    hdr += texture2D(colortex5, texcoord).rgb;
+    #endif
+#endif
+    hdr *= EXPOSURE;
     // Safety net: Metal's min/max return the non-NaN operand, so this also scrubs NaN/Inf that
     // would otherwise flicker black/white. Root causes are guarded where they arise.
     hdr = min(max(hdr, vec3(0.0)), vec3(65000.0));

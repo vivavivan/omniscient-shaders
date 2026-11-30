@@ -88,8 +88,23 @@ vec3 drawSun(vec3 dir) {
 #if defined(DIM_OVERWORLD)
     vec3 sunDir = sunDirPlayer();
     float cosSun = dot(dir, sunDir);
-    float disk = smoothstep(0.99955, 0.99975, cosSun);
-    return sunColorAt(sunDir.y) * disk * 180.0 * (1.0 - rainStrength) * smoothstep(-0.05, 0.02, sunDir.y);
+    // Angular distance in radians (acos approximation is fine this close to the sun).
+    float ang = sqrt(max(2.0 - 2.0 * cosSun, 0.0));
+    float radius = 0.0095 * SUN_SIZE;
+    float x = ang / radius;
+    float disk = 1.0 - smoothstep(0.85, 1.0, x);
+    // Limb darkening (Neckel-Labs style 1 - u(1-mu)): edge of the disk darker and redder.
+    float mu = sqrt(max(1.0 - x * x, 0.0));
+    vec3 limb = vec3(0.40, 0.50, 0.60) + vec3(0.60, 0.50, 0.40) * mu;
+    vec3 col = sunColorAt(sunDir.y);
+    // Dimmer near the horizon (longer path through air) so its color survives tonemapping
+    // instead of clipping to white: orange at sunrise/sunset, near-white at noon.
+    float intensity = mix(5.0, 45.0, smoothstep(0.0, 0.45, sunDir.y));
+    vec3 sun = col * limb * disk * intensity;
+    // Corona / aureole: tight glow hugging the disk.
+    sun += col * exp(-max(ang - radius, 0.0) * 90.0) * 6.0 * (1.0 - disk);
+    float vis = (1.0 - rainStrength) * smoothstep(-0.05, 0.02, sunDir.y);
+    return sun * vis;
 #else
     return vec3(0.0);
 #endif

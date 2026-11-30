@@ -22,6 +22,7 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define CLOUD_COVERAGE 0.45           // [0.2 0.3 0.4 0.45 0.5 0.6 0.7 0.8]
 #define CLOUD_HEIGHT 192.0            // [128.0 160.0 192.0 224.0 256.0]
 #define STARS                         // Procedural stars
+#define SUN_SIZE 1.0                  // [0.5 0.75 1.0 1.5 2.0 3.0]
 
 // ---- Water --------------------------------------------------------------------
 #define WATER_WAVE_STRENGTH 1.0       // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
@@ -42,6 +43,11 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 
 // ---- Post ---------------------------------------------------------------------
 #define EXPOSURE 1.0                  // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6 2.0]
+#define BLOOM                         // Glow around bright light sources (sun, lava, glowstone)
+#define BLOOM_STRENGTH 0.08           // [0.02 0.04 0.06 0.08 0.10 0.12 0.15 0.20]
+#define GODRAYS                       // Light rays from the sun (screen space)
+#define GODRAYS_STRENGTH 1.0          // [0.25 0.5 0.75 1.0 1.25 1.5 2.0]
+#define GODRAYS_SAMPLES 24            // [12 16 24 32 48]
 
 // ---- Debug --------------------------------------------------------------------
 #define DEBUG_VIEW 0                  // [0 1 2 3 4 5 6 7 8] 0 off, 1 lightmap, 2 dimension, 3 normals, 4 shadows, 5 shadow color, 6 water floor, 7 water depth, 8 water buffer

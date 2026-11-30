@@ -61,3 +61,12 @@ option.SSR_STEPS=Reflexionsqualität
 option.WATER_WAVE_STRENGTH=Wellenstärke
 option.WATER_WAVE_SPEED=Wellengeschwindigkeit
 option.WATER_CLARITY=Wasserklarheit
+
+option.SUN_SIZE=Sonnengröße
+option.BLOOM=Bloom
+option.BLOOM.comment=Leuchten um helle Lichtquellen.
+option.BLOOM_STRENGTH=Bloom-Stärke
+option.GODRAYS=Lichtstrahlen
+option.GODRAYS.comment=Sonnenstrahlen durch Bäume und Gelände.
+option.GODRAYS_STRENGTH=Lichtstrahlen-Stärke
+option.GODRAYS_SAMPLES=Lichtstrahlen-Qualität
