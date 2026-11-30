@@ -122,3 +122,5 @@ option.NETHER_LAVA_GLOW=Nether-Lavaglühen
 option.NETHER_LAVA_GLOW.comment=Orangefarbenes Glühen der Luft Richtung Lavasee.
 option.END_FOG_DENSITY=End-Nebel
 option.shadowDistanceRenderMul=Schatten-Renderdistanz
+option.WATER_OPACITY=Wasser-Deckkraft
+option.WATER_OPACITY.comment=Wie stark die Wasserfarbe den Untergrund überdeckt. Höher = weniger durchsichtig.

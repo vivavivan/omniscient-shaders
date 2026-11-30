@@ -122,3 +122,5 @@ option.NETHER_LAVA_GLOW=Nether Lava Glow
 option.NETHER_LAVA_GLOW.comment=Orange glow of the air toward the lava sea.
 option.END_FOG_DENSITY=End Fog
 option.shadowDistanceRenderMul=Shadow Render Distance
+option.WATER_OPACITY=Water Opacity
+option.WATER_OPACITY.comment=How much of the water body color covers what is behind/under the water. Higher = less see-through.

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 2026-11-30 – Step 9: water behind water, opacity
+- **Fix:** water seen through other water vanished (composite only knows the nearest water surface, and water wrote nothing into the scene image). Every water surface now adds a thin layer of its body color to the scene, so farther water shows through nearer water.
+- Water is a bit less see-through by default; new option `Water Opacity`. Water color presets moved to `lib/water.glsl`.
+- Not implemented on purpose: making invisible players visible (e.g. as a refraction silhouette). 1.8 does not render them at all, and on servers like Hypixel this would be an unfair (ESP-like) advantage.
+
 ### 2026-11-30 – Step 8: fog flicker and waterfall fixes
 - **Fog flicker fixed:** the volumetric light's "enclosed space" test sampled the shadow map around the camera, so the air density jumped whenever the camera passed trees or edges. It now uses only the time-smoothed eye brightness, with a much weaker boost.
 - **Less haze:** white daylight haze reduced; light through stained glass now has its own denser medium (colored cones stay visible without fogging the scene). Slight blur of the volumetric light buffer against dither shimmer while moving.

@@ -34,6 +34,7 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define WATER_WAVE_SPEED 1.0          // [0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_CLARITY 1.0             // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define WATER_COLOR 0                 // [0 1 2] 0 blue, 1 turquoise, 2 green
+#define WATER_OPACITY 0.35            // [0.0 0.15 0.25 0.35 0.5 0.65 0.8] Water body layer: higher = less see-through
 #define WATER_TEXTURE 0.0             // [0.0 0.25 0.5 0.75 1.0] How much the vanilla water texture shows in reflections
 #define UNDERWATER_FOG_DENSITY 1.0    // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define WATER_REFLECTIONS             // Screen-space reflections on water
