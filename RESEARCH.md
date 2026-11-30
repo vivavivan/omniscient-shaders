@@ -239,6 +239,22 @@ Performance-Angaben sind relative Schätzungen für den M4 Max bei ~1440p-Render
 5. Alles initialisiert und NaN-sicher.
 6. Teure Effekte in reduzierter Auflösung.
 
+### 3.3 Nachrecherche (2026-11-30): Sildur's Vibrant 1.51 Extreme-VL und shaderLABS
+
+**Sildur's Vibrant 1.51** (läuft bei dir „semi“; Lizenz: All Rights Reserved laut Modrinth/CurseForge, also **nur Ideen, kein Code**). Techniken, die ich aus dem Code gelernt habe:
+- **Himmel:** komplett im Composite-Pass pro Pixel berechnet. `gbuffers_skybasic` schreibt nur Schwarz, der Vanilla-Himmel wird also nie benutzt. Die Formel ist ein Perez/Preetham-artiger Luminanzverlauf mit Sonnen-Streuterm. Die Sonnenscheibe entsteht über `exp(-Winkel³)`.
+- **Wasser:** Wellenhöhe aus mehreren verschobenen und rotierten Noise-Lagen. Normalen kommen aus finiten Differenzen. Fresnel nach Schlick mit F0 ≈ 0.09. Fallback-Reflexion ist der Himmel *inklusive Sonne*, daher die schöne Sonnenspiegelung.
+- **SSR („Raytracing“):** Raymarch im Clip-Space, der Strahl wird auf den Bildschirmrand gekürzt, Startpunkt gedithert, die Schrittzahl skaliert mit Fresnel.
+- **Volumetrisches Licht:** Raymarch durch die Shadow Map in reduzierter Auflösung (6 Samples + Dither), danach tiefenbewusster Blur. Lens Flare und Blendung beim Blick in die Sonne passieren im Composite/Final.
+- **Schatten:** logarithmische Distortion, Bias abhängig von Winkel und Distortion, zusätzlich Screen-Space-„Raytraced Shadows“ für Kontaktschatten.
+- Sildur bindet selbst MIT-lizenzierten Fremdcode ein (SSDO von Yuriy O'Donnell, mit Quellenangabe) – das zeigt das saubere Vorgehen bei freien Lizenzen.
+
+**shaderLABS Shadow-Tutorial** (github.com/shaderLABS/Shadow-Tutorial, **Unlicense = Public Domain**, Code darf übernommen werden): Erklärt Distortion, Normal-Offset-Bias gegen Acne/Peter-Panning und farbige Schatten. Ich nutze die Ideen (Bias skaliert mit Distortion/Normalenwinkel) und habe sie selbst implementiert.
+
+**Weitere Doku:** OptiFine-Doku als lesbare Website (optifine.readthedocs.io, u. a. Präprozessor und Options-Menü). Das shaderLABS-Wiki empfiehlt die Iris-Doku als Tutorial, die konzeptionell auch für OptiFine gilt. Beides ist modern, 1.8.9-Abweichungen stehen in Abschnitt 1.3.
+
+**Debug-Werkzeuge auf dem Mac:** RenderDoc unterstützt macOS/OpenGL nicht, Xcodes GPU-Frame-Capture kann kein OpenGL. Deshalb setzen wir weiter auf: echter Compile-Test, Offline-Renderings (`tools/render_previews.py`), Debug-Ansichten im Spiel und Screenshots.
+
 ---
 
 ## 4. Vorschlag: Feature-Plan
