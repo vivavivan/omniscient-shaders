@@ -33,7 +33,7 @@ float sunElevation() {
 
 vec3 sunColorAt(float e) {
     float golden = 1.0 - smoothstep(0.02, 0.35, e);           // warm light low on the horizon
-    return mix(vec3(1.00, 0.93, 0.84), vec3(1.00, 0.50, 0.20), golden) * SUN_BRIGHTNESS;
+    return mix(vec3(1.00, 0.93, 0.84), vec3(1.00, 0.50, 0.20), golden);   // unit intensity
 }
 
 // Direct (sun/moon) and sky-ambient light colors for the current time and dimension.
@@ -47,11 +47,11 @@ void lightColors(out vec3 direct, out vec3 ambientSky) {
 #else
     float e = sunElevation();
     float day = smoothstep(-0.06, 0.10, e);
-    vec3 moon = vec3(0.32, 0.42, 0.70) * 0.12;
+    vec3 moon = vec3(0.32, 0.42, 0.70) * 0.08;
     // OptiFine swaps the shadow light between sun and moon at the horizon: fade through zero there.
     float swapFade = smoothstep(0.0, 0.07, abs(e));
-    direct = mix(moon, sunColorAt(e), day) * swapFade;
-    ambientSky = mix(vec3(0.018, 0.024, 0.045), vec3(0.32, 0.46, 0.78), day) * AMBIENT_BRIGHTNESS;
+    direct = mix(moon, sunColorAt(e) * SUN_BRIGHTNESS, day) * swapFade;
+    ambientSky = mix(vec3(0.012, 0.016, 0.030), vec3(0.20, 0.29, 0.50), day) * AMBIENT_BRIGHTNESS;
     direct *= 1.0 - 0.85 * rainStrength;
     ambientSky *= 1.0 - 0.45 * rainStrength;
 #endif

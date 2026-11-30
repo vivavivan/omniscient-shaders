@@ -31,7 +31,7 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define SSR_STEPS 24                  // [8 12 16 24 32 48 64]
 
 // ---- Lighting -----------------------------------------------------------------
-#define SUN_BRIGHTNESS 3.0            // [1.5 2.0 2.5 3.0 3.5 4.0 5.0]
+#define SUN_BRIGHTNESS 1.4            // [0.8 1.0 1.2 1.4 1.6 1.8 2.0 2.5 3.0]
 #define AMBIENT_BRIGHTNESS 1.0        // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define BLOCKLIGHT_BRIGHTNESS 1.0     // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define MIN_LIGHT 0.015               // [0.0 0.005 0.01 0.015 0.02 0.03 0.05]

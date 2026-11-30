@@ -60,7 +60,7 @@ vec3 skyBase(vec3 dir) {
     col *= mix(1.0, 0.55, smoothstep(0.0, -0.4, dir.y));
 
     // Mie glow around the sun (also during the day: bright halo).
-    vec3 sunCol = sunColorAt(e);
+    vec3 sunCol = sunColorAt(e) * 3.0;
     col += sunCol * phaseHG(cosSun, 0.78) * 0.06 * (day * 0.6 + twilight) * smoothstep(-0.25, 0.0, e);
 
     // Rain: grey and darker.
@@ -88,7 +88,7 @@ vec3 drawSun(vec3 dir) {
     vec3 sunDir = sunDirPlayer();
     float cosSun = dot(dir, sunDir);
     float disk = smoothstep(0.99955, 0.99975, cosSun);
-    return sunColorAt(sunDir.y) * disk * 60.0 * (1.0 - rainStrength) * smoothstep(-0.05, 0.02, sunDir.y);
+    return sunColorAt(sunDir.y) * disk * 180.0 * (1.0 - rainStrength) * smoothstep(-0.05, 0.02, sunDir.y);
 #else
     return vec3(0.0);
 #endif
@@ -112,6 +112,8 @@ vec4 drawClouds(vec3 dir) {
 
     vec3 direct, ambient;
     lightColors(direct, ambient);
+    direct *= 3.0 / SUN_BRIGHTNESS;                          // clouds keep their look when the slider moves
+    ambient *= 1.6 / AMBIENT_BRIGHTNESS;
     float cosSun = dot(dir, lightDirPlayer());
     // Thicker parts are darker underneath; silver lining toward the sun.
     float thickness = smoothstep(1.0 - coverage, 1.0, n);
