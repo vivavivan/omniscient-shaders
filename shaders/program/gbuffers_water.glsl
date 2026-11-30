@@ -72,11 +72,11 @@ vec3 waterfallNormal(vec3 worldPos, vec3 flatNormal) {
     // Horizontal coordinate along the face, vertical coordinate scrolls downward.
     vec3 side = normalize(cross(flatNormal, vec3(0.0, 1.0, 0.0)) + 1e-5);
     float u = dot(worldPos, side);
-    vec2 q = vec2(u * 3.0, worldPos.y * 0.6 + t * 2.4);
+    vec2 q = vec2(u * 1.3, worldPos.y * 0.35 + t * 1.6);   // coarse: finer streaks alias into speckles
     const float eps = 0.04;
     float h0 = smoothNoise(q);
-    float hu = smoothNoise(q + vec2(eps * 3.0, 0.0));
-    float hv = smoothNoise(q + vec2(0.0, eps * 0.6));
+    float hu = smoothNoise(q + vec2(eps * 1.3, 0.0));
+    float hv = smoothNoise(q + vec2(0.0, eps * 0.35));
     float s = 0.6 * WATER_WAVE_STRENGTH;
     vec3 up = vec3(0.0, 1.0, 0.0);
     return normalize(flatNormal - side * (hu - h0) / eps * s * 0.25 - up * (hv - h0) / eps * s * 0.25);

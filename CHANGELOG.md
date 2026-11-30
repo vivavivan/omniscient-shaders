@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 2026-11-30 – Step 8: fog flicker and waterfall fixes
+- **Fog flicker fixed:** the volumetric light's "enclosed space" test sampled the shadow map around the camera, so the air density jumped whenever the camera passed trees or edges. It now uses only the time-smoothed eye brightness, with a much weaker boost.
+- **Less haze:** white daylight haze reduced; light through stained glass now has its own denser medium (colored cones stay visible without fogging the scene). Slight blur of the volumetric light buffer against dither shimmer while moving.
+- **Waterfalls:** no screen-space reflections and almost no refraction on vertical water faces (they fetched random screen parts → chrome-like fragments), mostly opaque light-blue foam, coarser streaks (no speckles).
+
 ### 2026-11-30 – Step 7: water rework, light sources, Nether/End, English
 - **Water (reference: Sildur's Vibrant 1.51 Extreme, judged in game):**
   - Root cause of the long-standing "pale/white water": OptiFine M6 ignores `blend.<program>.<buffer>`, so the water data buffers were alpha-blended with their own alpha (> 1) and multiplied. Data buffers now always write alpha 1; the sky reflection is computed in `composite`.

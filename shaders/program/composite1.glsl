@@ -53,18 +53,18 @@ vec3 blurLod(vec2 uv, float lod) {
 // projection is orthographic, so only the distortion is evaluated per step.
 #ifdef VOLUMETRIC_LIGHT
 #ifdef SHADOWS
-vec3 shaftTransmittance(vec3 sp) {
+// Light reaching a point in the air, split into white light (rgb = white part, a = 0) and light
+// that came through stained glass (rgb = tinted part). Returned as: white in .a, colored in .rgb.
+vec4 shaftLight(vec3 sp) {
     vec3 c = distortShadow(sp) * 0.5 + 0.5;
-    if (c.x <= 0.0 || c.y <= 0.0 || c.x >= 1.0 || c.y >= 1.0) return vec3(1.0);
+    if (c.x <= 0.0 || c.y <= 0.0 || c.x >= 1.0 || c.y >= 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
     float opaque = shadow2D(shadowtex1, c).x;
   #ifdef COLORED_SHADOWS
     float withGlass = shadow2D(shadowtex0, c).x;
-    if (opaque - withGlass < 0.01) return vec3(opaque);
-    // Light that passed through stained glass scatters VL_GLASS_BOOST times more: the colored
-    // cone glows like tinted fog (BLISS-style), white daylight stays a subtle haze.
-    return vec3(withGlass) + (opaque - withGlass) * glassTint(texture2D(shadowcolor0, c.xy)) * VL_GLASS_BOOST;
+    if (opaque - withGlass < 0.01) return vec4(0.0, 0.0, 0.0, opaque);
+    return vec4((opaque - withGlass) * glassTint(texture2D(shadowcolor0, c.xy)), withGlass);
   #else
-    return vec3(opaque);
+    return vec4(0.0, 0.0, 0.0, opaque);
   #endif
 }
 
@@ -75,51 +75,46 @@ vec3 volumetricLight(vec3 playerPos, bool isSky, float dither) {
     vec3 dir = playerPos / max(dist, 1e-4);
     float rayLen = isSky ? shadowDistance * 0.5 : min(dist, shadowDistance * 0.9);
 
-    // Enclosed spaces (rooms, caves, dense forest): the air is dustier and rays are short, so
-    // without a boost shafts through windows would be invisible. "Enclosed" = the space around the
-    // camera is in shadow, tested in the shadow map (same for every pixel; a skylight-based test
-    // failed for rooms with glass roofs, which let sky light in).
-    float lit = 0.0;
-    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 3.0, 0.5,  0.0, 1.0))).xyz), vec3(0.333));
-    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4(-3.0, 0.5,  0.0, 1.0))).xyz), vec3(0.333));
-    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 0.5,  3.0, 1.0))).xyz), vec3(0.333));
-    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 0.5, -3.0, 1.0))).xyz), vec3(0.333));
-    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 2.0,  0.0, 1.0))).xyz), vec3(0.333));
-    lit += dot(shaftTransmittance((shadowProjection * (shadowModelView * vec4( 0.0, 0.0,  0.0, 1.0))).xyz), vec3(0.333));
-    float indoor = 1.0 - smoothstep(0.35, 0.85, lit / (6.0 * VL_GLASS_BOOST * 0.35 + 6.0 * 0.65) * 1.0);
-    indoor = max(indoor, 1.0 - smoothstep(0.25, 0.85, float(eyeBrightnessSmooth.y) / 240.0));
+    // Indoors / caves (little sky light at the eye; time-smoothed by OptiFine, so it cannot
+    // flicker while moving): slightly dustier air so shafts through windows show.
+    float indoor = 1.0 - smoothstep(0.25, 0.85, float(eyeBrightnessSmooth.y) / 240.0);
   #if defined(DIM_END)
-    float sigma = 0.006;
+    float sigma = 0.004;
   #else
-    // Thicker air in the morning/evening and in rain, thin haze at noon.
+    // Thicker air in the morning/evening and in rain, very thin haze at noon.
     float e = abs(sunElevation());
-    float sigma = mix(0.0040, 0.0010, smoothstep(0.05, 0.5, e)) + rainStrength * 0.003;
+    float sigma = mix(0.0030, 0.0006, smoothstep(0.05, 0.5, e)) + rainStrength * 0.003;
   #endif
-    sigma = (sigma + indoor * 0.035) * VL_DENSITY;
+    sigma = (sigma + indoor * 0.010) * VL_DENSITY;
+    // Light through stained glass gets its own, much denser medium: colored cones glow like tinted
+    // fog wherever they are, without making the whole scene hazy.
+    float sigmaGlass = 0.012 * VL_GLASS_BOOST * VL_DENSITY;
 
     vec3 s0 = (shadowProjection * (shadowModelView * vec4(0.0, 0.0, 0.0, 1.0))).xyz;
     vec3 s1 = (shadowProjection * (shadowModelView * vec4(dir * rayLen, 1.0))).xyz;
 
     // In-scattering integral: each segment adds light * (1 - exp(-sigma ds)), attenuated by the
     // air between it and the camera. Segments get longer with distance (t^2 spacing).
-    vec3 inscatter = vec3(0.0);
+    float white = 0.0;
+    vec3 colored = vec3(0.0);
     float prev = 0.0;
     for (int i = 0; i < VL_SAMPLES; i++) {
         float t = (float(i) + dither) / float(VL_SAMPLES);
-        float t2 = t * t;
         float d0 = prev * rayLen;
         float t1 = (float(i) + 1.0) / float(VL_SAMPLES);
         float ds = (t1 * t1 - prev) * rayLen;
         prev = t1 * t1;
-        inscatter += shaftTransmittance(mix(s0, s1, t2)) * exp(-sigma * d0) * (1.0 - exp(-sigma * ds));
+        vec4 l = shaftLight(mix(s0, s1, t * t));
+        white   += l.a * exp(-sigma * d0) * (1.0 - exp(-sigma * ds));
+        colored += l.rgb * exp(-sigma * d0) * (1.0 - exp(-sigmaGlass * ds));
     }
 
     vec3 direct, ambientSky;
     lightColors(direct, ambientSky);
     float cosL = dot(dir, lightDirPlayer());
     float phase = 0.12 + phaseHG(cosL, 0.72) * 0.9;           // strong forward scattering
-    // Outdoors scaled down: the procedural sky already contains the average haze; VL adds shafts.
-    return direct * inscatter * phase * mix(0.3, 0.8, indoor) * VL_STRENGTH;
+    // White haze kept subtle (the sky already contains the average haze); colored light full.
+    return direct * phase * (white * mix(0.2, 0.6, indoor) + colored * 0.8) * VL_STRENGTH;
 }
 #endif
 #endif

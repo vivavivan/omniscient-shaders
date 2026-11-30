@@ -13,6 +13,8 @@ void main() {
 
 #ifdef FSH
 uniform sampler2D colortex0;
+uniform float viewWidth;
+uniform float viewHeight;
 uniform sampler2D colortex5;            // additive light from composite1
 
 // ACES filmic curve, fitted approximation by Krzysztof Narkowicz (2015).
@@ -26,7 +28,13 @@ void main() {
   #ifdef BLOOM
     hdr *= 1.0 - BLOOM_STRENGTH;                       // bloom replaces, not adds
   #endif
-    hdr += texture2D(colortex5, texcoord).rgb;         // bloom, volumetric light, god rays, flare
+    // bloom, volumetric light, god rays, flare. Small 5-tap blur: hides the per-pixel dither noise
+    // of the volumetric light (shimmered while moving); bloom/rays are smooth anyway.
+    vec2 px = 1.5 / vec2(viewWidth, viewHeight);
+    vec3 add = texture2D(colortex5, texcoord).rgb * 0.4
+             + (texture2D(colortex5, texcoord + vec2(px.x, px.y)).rgb + texture2D(colortex5, texcoord - vec2(px.x, px.y)).rgb
+              + texture2D(colortex5, texcoord + vec2(px.x, -px.y)).rgb + texture2D(colortex5, texcoord - vec2(px.x, -px.y)).rgb) * 0.15;
+    hdr += add;
 #endif
     hdr *= EXPOSURE;
     // Safety net: Metal's min/max return the non-NaN operand, so this also scrubs NaN/Inf that

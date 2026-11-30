@@ -178,7 +178,10 @@ void main() {
 
         // Refraction: shift the lookup of the floor by the wave normal; only accept the shifted
         // sample if it is also behind the water surface (else objects in front would bleed in).
-        vec2 offset = n.xy * 0.035 / (1.0 + surfaceDist * 0.05);
+        // Vertical faces (waterfalls): the view-space normal points sideways, so the same offset
+        // would fetch random parts of the screen -> nearly no refraction there.
+        bool verticalFace = abs((mat3(gbufferModelViewInverse) * n).y) < 0.6;
+        vec2 offset = n.xy * (verticalFace ? 0.004 : 0.035) / (1.0 + surfaceDist * 0.05);
         vec2 refrUV = clamp(texcoord + offset, vec2(0.001), vec2(0.999));
         float floorDepth = texture2D(depthtex1, refrUV).x;
         if (floorDepth < depth0) { refrUV = texcoord; floorDepth = texture2D(depthtex1, texcoord).x; }
@@ -193,6 +196,10 @@ void main() {
         if (vertical) thickness = min(thickness, 1.0);
         vec3 T = exp(-waterAbsorption() * thickness);
         vec3 under = floorColor * T + waterScatterColor() * waterData.g * (vec3(1.0) - T);
+        if (vertical && isEyeInWater == 0) {
+            // Falling water is turbulent and full of air: mostly opaque, light blue-white foam.
+            under = mix(under, vec3(0.55, 0.68, 0.78) * waterData.g * 0.22, 0.85);
+        }
 
         // Reflection: sky (+ sun glint) unless SSR finds scene geometry.
         vec3 Rv = reflect(normalize(viewPos), n);
@@ -204,7 +211,9 @@ void main() {
         lightColors(direct, ambientSky);
         vec3 refl = (skyReflection(normalize(Rp)) * waterData.b * 0.7 + direct * waterData.r * 2.5) * waterReflTint();
   #ifdef WATER_REFLECTIONS
-        if (isEyeInWater == 0) {
+        // No SSR on falling water: sideways rays only hit random terrain and the turbulent surface
+        // would not mirror it anyway.
+        if (isEyeInWater == 0 && !vertical) {
             vec3 hit = traceSSR(viewPos, Rv, dither);
             if (hit.z > 0.5) {
                 vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit.xy) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), hit.xy));
@@ -218,7 +227,7 @@ void main() {
             under = floorColor * vec3(0.45, 0.72, 0.95);
             refl = underwaterFogColor();
         }
-        color = mix(under, refl, fresnel);
+        color = mix(under, refl, vertical ? fresnel * 0.4 : fresnel);
   #if DEBUG_VIEW == 6
         color = floorColor;
   #elif DEBUG_VIEW == 9
