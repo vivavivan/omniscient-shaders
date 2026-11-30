@@ -6,7 +6,7 @@
 
 Volumetric light · colored light through stained glass · reflective rivers · molten lava · lens flare
 
-![River at sunset](docs/screenshots/river_sunset.jpg)
+![River](docs/screenshots/river_day.jpg)
 
 </div>
 
@@ -17,7 +17,7 @@ Extreme-VL ran at 17–19 FPS.
 
 | | |
 |---|---|
-| ![Colored light through stained glass](docs/screenshots/colored_light.jpg) | ![River](docs/screenshots/river_day.jpg) |
+| ![Colored light through stained glass](docs/screenshots/colored_light.jpg) | ![River at sunset](docs/screenshots/river_sunset.jpg) |
 | ![Underwater](docs/screenshots/underwater.jpg) | ![Waterfall and reflections](docs/screenshots/waterfall.jpg) |
 | ![Nether](docs/screenshots/nether.jpg) | ![End](docs/screenshots/end.jpg) |
 
