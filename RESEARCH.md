@@ -1,4 +1,4 @@
-# RESEARCH – Eigenes OptiFine-Shaderpack für Lunar Client 1.8.9 auf Apple Silicon
+# RESEARCH – Omniscient Shaders (OptiFine-Shaderpack für Lunar Client 1.8.9 auf Apple Silicon)
 
 Stand: 2026-11-30 · Zielsystem: MacBook Pro, Apple M4 Max, macOS 26.x, Lunar Client 1.8.9
 
@@ -266,7 +266,9 @@ Performance-Angaben sind relative Schätzungen für den M4 Max bei ~1440p-Render
 
 **Ordner:** `shaders/` + `shaders/lib/*.glsl` (Common, Uniforms, Shadow, Sky, Water, Lighting, Noise, Tonemap, Settings) + `shaders/program/*.glsl` (VS/FS-Körper per `#ifdef VSH/FSH`) + dünne `*.vsh/*.fsh`-Wrapper.
 
-Nether/End: zuerst Fallback über die Overworld-Programme mit Dimension-Makros, später eigene `world-1/` bzw. `world1/`.
+**Nether/End ab v1** (Entscheidung vom 2026-11-30): `world-1/` und `world1/` bekommen eigene dünne Wrapper. Sie binden dieselben `program/*.glsl` mit `#define DIM_NETHER` bzw. `DIM_END` ein. So fällt ein Dimensionsproblem sofort auf und nicht erst nach dem Ausbau.
+- **Nether:** kein Sonnenlicht und kein Shadow-Pass, Nebel aus `fogColor` mit Höhe/Dichte, Lava/Glowstone emissiv, Hitzeflimmern optional.
+- **End:** eigener Himmel (dunkel, Sterne/Nebula, prozedural), feste „End-Lichtrichtung“ mit Shadow-Pass, damit Schatten und volumetrisches Licht auch dort funktionieren. ⚠️ Ob OptiFine im End den Shadow-Pass sauber ausführt, ist Testpunkt Nr. 1.
 
 ### 4.2 Features und Profile
 
@@ -286,8 +288,13 @@ Nether/End: zuerst Fallback über die Overworld-Programme mit Dimension-Makros, 
 | Bloom | – | ✅ | ✅ | ✅ | ✅ | **v1** |
 | FXAA | – | ✅ | ✅ | – (TAA) | – (TAA) | **v1** |
 | SSAO | – | – | 8 Samples | 12 | 16 | **v1** |
-| God Rays: Screen-Space | – | ✅ | ✅ | – | – | **v1** |
-| Volumetrisches Licht (Shadow-Raymarch, halbe Auflösung) | – | – | – | 12 Schritte | 24 Schritte | **v2** |
+| God Rays: Screen-Space | – | ✅ | – | – | – | **v1** |
+| Volumetrisches Licht (Shadow-Raymarch, halbe Auflösung) | – | – | 8 Schritte | 16 Schritte | 32 Schritte | **v1** (vorgezogen) |
+| **Farbiges Licht durch Glas – Boden *und* Luft** (s. 4.5) | – | – | ✅ | ✅ | ✅ + mehrere Glasschichten | **v1** |
+| Nether & End (eigene Himmel/Nebel/Licht) | ✅ | ✅ | ✅ | ✅ | ✅ | **v1** |
+| Farbiges Handlicht (Fackel/Redstone-Fackel/Glowstone in der Hand) | ✅ | ✅ | ✅ | ✅ | ✅ | **v1** |
+| Regenpfützen / nasse Oberflächen (`wetness`) | – | – | ✅ | ✅ | ✅ | **v2** |
+| Bodennebel in Tälern, Nebel mit Noise | – | – | – | ✅ | ✅ | **v2** |
 | TAA | – | – | – | ✅ | ✅ | **v2** |
 | Kaustiken unter Wasser | – | – | – | ✅ | ✅ | **v2** |
 | Volumetrische Wolken (¼/½ Auflösung) | – | – | – | – | ✅ | **v2** |
@@ -303,7 +310,46 @@ Nether/End: zuerst Fallback über die Overworld-Programme mit Dimension-Makros, 
 - **Parallax Occlusion Mapping:** teuer und nur mit PBR-Paketen sinnvoll → später optional.
 - **Lens Flares, Chromatic Aberration, Film Grain:** Geschmackssache, kann man später ergänzen.
 
-### 4.4 Test-Infrastruktur (Vorschau Phase 3)
+### 4.5 Farbiges Licht durch Glas (Bliss-artig) – Konzept
+
+Ziel: Scheint Sonnen- oder Mondlicht durch gefärbtes Glas, sollen **die beleuchtete Bodenfläche und die Luft im Lichtkegel** die Glasfarbe annehmen.
+
+**Funktionsweise:**
+1. **Shadow-Pass:** Opake Blöcke schreiben Tiefe in `shadowtex1`. Glas schreibt zusätzlich in `shadowtex0` und seine Farbe/Durchlässigkeit in `shadowcolor0`. Opakes schreibt Weiß.
+2. **Boden** (deferred lighting): Für jeden Pixel wird die Lichtraum-Tiefe verglichen.
+   - Blockiert durch `shadowtex1` → Schatten.
+   - Nur hinter `shadowtex0` (also hinter Glas) → Licht × `shadowcolor0.rgb`.
+   - Sonst → volles Licht.
+
+   Das sind die „farbigen Schatten“ aus v1, mit weichem PCF auch an den Rändern.
+3. **Luft** (volumetrisches Licht, composite, halbe Auflösung): Entlang des Blickstrahls wird in N Schritten im Lichtraum abgetastet, mit derselben 3-Fall-Logik wie beim Boden. Das gestreute Licht wird pro Schritt mit Glasfarbe × Phasenfunktion (Henyey-Greenstein, betont Gegenlicht) × Dichte aufsummiert.
+   - Pro Pixel versetzter Startpunkt (Interleaved Gradient Noise), anschließend tiefenbewusstes Upsampling bzw. TAA. So reichen 8–32 Schritte ohne Streifen.
+   - Dichte: eine kleine Grunddichte, mehr bei Regen, in Höhlen/Innenräumen (`eyeBrightnessSmooth` niedrig) und unter Wasser. So entstehen die typischen farbigen Lichtkegel in Kirchenfenster-Bauten.
+4. **Mehrere Glasschichten hintereinander** (z. B. rot vor blau): `shadowcolor0` speichert normalerweise nur die vorderste Schicht. Lösung: `blend.shadow` multiplikativ (`DST_COLOR ZERO`), damit sich die Farben aufmultiplizieren. Laut Bytecode erlaubt der Parser `blend.<programm>` für jedes Programm. ⚠️ Ob das im Shadow-Pass wirklich greift, wird getestet. Fallback: nur die vorderste Schicht zählt.
+5. **Unterwasser:** Lichtschächte im Wasser mit derselben Technik, gefärbt durch Wasserabsorption.
+
+**Was von Bliss unter OptiFine 1.8.9 *nicht* geht** (ehrliche Einordnung): Bliss läuft nur auf Iris für moderne Minecraft-Versionen. Sein **„Floodfill“-Farblicht** – Fackeln, Laternen oder Leuchtstein färben die Umgebung in ihrer eigenen Farbe, auch durch Glas hindurch – braucht 3D-Bilder mit `imageStore` und Compute-Shader. Beides gibt es in GL 2.1 / OptiFine M6 nicht ❌.
+
+Annäherungen, die gehen:
+- Farbiges **Handlicht** je nach gehaltenem Item (`heldItemId`), z. B. rot bei einer Redstone-Fackel ✅ v1.
+- Emissive Blöcke leuchten in ihrer Texturfarbe und erzeugen Bloom ✅ v1.
+- Eine globale bzw. biomabhängige Blocklicht-Farbtemperatur ✅ v1.
+- Experimentell (v2, ⚠️ Qualität ungewiss): Screen-Space-„Emissive Bounce“, bei dem Licht emissiver Pixel auf nahe Flächen gestreut wird. Das funktioniert nur, solange die Lichtquelle auf dem Bildschirm sichtbar ist.
+
+**Performance:** Die farbige Variante kostet gegenüber normalem volumetrischem Licht nur einen zusätzlichen Texture-Fetch pro Schritt (`shadowcolor0`). Der Hauptkostenfaktor bleibt die Schrittzahl.
+
+### 4.6 Wie visuelle Qualität geprüft wird
+
+Ich bin nicht auf reine Mathematik angewiesen: Screenshots kann ich als Bild öffnen und ansehen. Geschmack und Bewegung (Flimmern, Wellenbewegung, TAA-Schlieren) bewertest aber am besten du. Ablauf in mehreren Ebenen:
+
+1. **Kompiliert/linkt überall:** automatischer Test mit dem echten Apple-Compiler, alle Programme × alle Profile × alle Dimensionen.
+2. **Offline-Renderings einzelner Effekte:** Das C-Testprogramm rendert einzelne Passes (Himmel über den Tagesverlauf, Tonemapping-Kurven, Wasser-Normalen, Nebel, VL-Glasfarbe) mit synthetischen Eingangsdaten als PNG. Ich sehe sie mir an und prüfe automatisch auf NaN/Inf, Wertebereiche und Banding. Gespeicherte Referenzbilder dienen als Regressionstest.
+3. **Debug-Ansichten im Spiel:** Eine Option `DEBUG_VIEW` zeigt einzelne Buffer statt des Endbilds: Normalen, Shadow Map, `shadowcolor0`, VL-Buffer, Material-IDs, Tiefe. So prüfe ich bei Fehlern, *wo* es kaputt ist, statt nur zu sehen, *dass* etwas komisch aussieht.
+4. **Feste Testszenen:** eine Testwelt mit festen Koordinaten und Blickrichtung, `/time set`, `/weather clear`, F1 ohne HUD. Szenen u. a.: Wasser am Strand, Glasfenster-Raum mit Sonnenlicht, Wald, Höhle, Nether, End. Pro Änderung entstehen Vorher/Nachher-Screenshots, dazu ein Bilddiff, um ungewollte Änderungen zu finden.
+5. **Bewegung:** mehrere Screenshots in kurzem Abstand bzw. dein Feedback. Flimmern oder Schlieren erkenne ich aus Einzelbildern nur eingeschränkt.
+6. **Abnahme durch dich:** Ob etwas *schön* aussieht, entscheidest du. Ich liefere pro Feature 1–2 Regler (z. B. Wellenhöhe, VL-Dichte), damit wir gezielt nachjustieren können, statt neu zu bauen.
+
+### 4.7 Test-Infrastruktur (Vorschau Phase 3)
 
 - `tools/glprobe/glinfo.c` existiert schon. Daraus wird ein **Compile+Link-Tester**: Er sammelt alle Programme × Profile, baut den Quelltext wie OptiFine zusammen (`#version`, injizierte `#define`s, aufgelöste `#include`s, Optionswerte aus `profile.*`) und kompiliert/linkt mit dem echten Apple-Compiler in einem 2.1-Legacy-Kontext. Ich nehme dafür **C (CGL) statt Python+glfw**: keine Zusatzpakete, kein Fenster nötig, exakt derselbe Kontext-Typ wie LWJGL 2.
 - glslangValidator (`brew install glslang`) mit einem Stub-Header aus dem `shaders.debug.save`-Output.
@@ -312,9 +358,9 @@ Nether/End: zuerst Fallback über die Overworld-Programme mit Dimension-Makros, 
 
 ---
 
-## 5. Entscheidungen, die ich von dir brauche
+## 5. Entscheidungen (2026-11-30)
 
-1. **Architektur:** Hybrid Deferred wie vorgeschlagen? Die Alternative wäre reines Forward Rendering: einfacher, aber SSAO und Beleuchtung pro Pixel teurer, und Reflexionen sind schwerer sauber zu machen.
-2. **Feature-Plan 4.2:** passt die v1/v2-Aufteilung? Willst du etwas hoch- oder herunterstufen (z. B. TAA oder volumetrisches Licht schon in v1)?
-3. **Nether/End** in v1, oder erst die Overworld fertig machen?
-4. **Name des Packs.** Arbeitstitel ist `lunar189-shaders` (so heißt auch das Repo).
+1. **Architektur:** Hybrid Deferred ✔︎
+2. **Feature-Plan:** v1/v2-Aufteilung ✔︎. Dazu: volumetrisches Licht nach v1 vorgezogen, wegen farbigem Licht in der Luft (4.5).
+3. **Nether/End:** von Anfang an in v1 ✔︎
+4. **Name:** **Omniscient Shaders**, Repo `vivavivan/omniscient-shaders` ✔︎
