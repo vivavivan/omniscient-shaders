@@ -41,4 +41,4 @@
 | 6 | Wolken haben am Horizont kein Mipmapping → werden dort ausgeblendet | bewusst |
 | 7 | Kein Bloom/Lens Flare/volumetrisches Licht beim Blick in die Sonne | geplant (nächster Schritt) |
 | 8 | Nur 17–25 FPS bei Sichtweite 32 + Profil High (Auflösung 1728×1084) | offen, Performance-Analyse folgt |
-| 9 | `program.shadow.enabled=SHADOWS`: Ausdruck-Parser kannte die Option nicht (Folge von „Invalid option“), nach Fix erneut prüfen | offen |
+| 9 | `program.shadow.enabled=SHADOWS` wurde nicht geparst (Folge von „Invalid option“) | behoben, Log seit 17:03 fehlerfrei |
