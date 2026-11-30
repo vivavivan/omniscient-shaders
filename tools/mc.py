@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.path.join(ROOT, "build", "shots")
 GAME_PROCESS = "java"
 
-KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15}
+KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15, "p": 35}
 
 
 def osa(script):
@@ -101,6 +101,25 @@ def click(px, py, ref_width=1280):
     time.sleep(0.35)
 
 
+def scroll(lines):
+    """Mouse wheel (positive = up). Only use while a menu is open."""
+    import ctypes
+    import ctypes.util
+    focus_game()
+    cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+    cg.CGEventCreateScrollWheelEvent.restype = ctypes.c_void_p
+    cg.CGEventCreateScrollWheelEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32]
+    cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+    cg.CFRelease.argtypes = [ctypes.c_void_p]
+    step = 1 if lines > 0 else -1
+    for _ in range(abs(lines)):
+        ev = cg.CGEventCreateScrollWheelEvent(None, 1, 1, step)
+        cg.CGEventPost(0, ev)
+        cg.CFRelease(ev)
+        time.sleep(0.05)
+    time.sleep(0.3)
+
+
 def window_bounds():
     # During a Space switch macOS briefly reports no window: retry.
     script = (f'tell application "System Events" to tell process "{GAME_PROCESS}" to '
@@ -155,6 +174,22 @@ def reload_shaders():
     time.sleep(4.0)
 
 
+def fps_shot(name, settle=4.0):
+    """Show HUD + F3, let the FPS counter settle, capture the top-left corner (F3 text), hide again.
+    Assumes the HUD is hidden (F1) when called."""
+    os.makedirs(SHOTS, exist_ok=True)
+    key("f1")
+    key("f3")
+    time.sleep(settle)
+    x, y, w, h = window_bounds()
+    path = os.path.join(SHOTS, name + "_f3.png")
+    subprocess.run(["screencapture", "-x", "-o", f"-R{x},{y},{int(w * 0.45)},{int(h * 0.36)}", path], check=True)
+    key("f3")
+    key("f1")
+    print(path)
+    return path
+
+
 # name -> list of chat commands, then wait seconds before the screenshot
 SCENES = {
     "noon":    (["/time set 6000", "/weather clear"], 2.0),
@@ -188,8 +223,16 @@ if __name__ == "__main__":
     elif action == "focus":
         focus_game()
     elif action == "click":
-        sys.exit("clicks are disabled: they can break blocks if a menu is not open")
+        # Only use right after a screenshot confirmed that a menu is open: in the world a
+        # left click attacks/breaks blocks.
+        click(float(args[0]), float(args[1]))
     elif action == "reload":
         reload_shaders()
+    elif action == "scroll":
+        scroll(int(args[0]))
+    elif action == "combo":
+        key_combo(args[0], args[1])
+    elif action == "fps":
+        fps_shot(args[0] if args else "fps")
     else:
         sys.exit(__doc__)

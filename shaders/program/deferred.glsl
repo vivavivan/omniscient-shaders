@@ -3,7 +3,7 @@
 /*
 Buffer formats (OptiFine reads these lines even inside a comment):
 const int colortex0Format = RGBA16F;
-const int colortex1Format = RGBA16;
+const int colortex1Format = RGBA16F;
 const int colortex2Format = RGBA8;
 const vec4 colortex2ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex3Format = RGBA16F;

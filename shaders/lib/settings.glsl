@@ -9,6 +9,9 @@
 #define SHADOWS                       // Sun/moon shadows
 const int shadowMapResolution = 2048; // [1024 1536 2048 3072 4096 6144 8192]
 const float shadowDistance = 128.0;   // [64.0 96.0 128.0 160.0 192.0 256.0 320.0]
+// Only render chunks within shadowDistance into the shadow map. Default (-1) renders every chunk
+// within the render distance, i.e. 32 chunks = ~512 blocks of extra CPU-bound geometry.
+const float shadowDistanceRenderMul = 1.0;
 const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0 20.0 25.0 30.0 40.0]
 #define SHADOW_SAMPLES 16             // [1 4 8 12 16 24 32]
 #define SHADOW_SOFTNESS 1.0           // [0.5 0.75 1.0 1.5 2.0 3.0]
