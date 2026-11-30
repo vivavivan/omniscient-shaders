@@ -33,8 +33,15 @@ vec3 shadowLookup(vec3 playerPos, vec3 normal, float NdotL, float dither) {
     vec3 sp = (shadowProjection * (shadowModelView * vec4(playerPos, 1.0))).xyz;
     float f = shadowDistortFactor(sp.xy);
 
-    // Normal-offset bias, scaled with the local texel size and steeper for grazing light.
-    float bias = texelWorld * f * (1.2 + 2.5 * (1.0 - NdotL));
+    // Normal-offset bias (see shaderLABS Shadow-Tutorial, Unlicense): scales with the local texel
+    // size, the filter radius (wide PCF kernels otherwise self-shadow -> "acne" stripes on every
+    // block face) and grazing light angles.
+#if SHADOW_SAMPLES == 1
+    float kernelTexels = 1.0;
+#else
+    float kernelTexels = 1.0 + SHADOW_SOFTNESS * 1.5;
+#endif
+    float bias = texelWorld * f * SHADOW_BIAS * (1.0 + kernelTexels) * (1.0 + 2.0 * (1.0 - NdotL));
     sp = (shadowProjection * (shadowModelView * vec4(playerPos + normal * bias, 1.0))).xyz;
 
     // Fade out at the shadow map border instead of a hard cut.

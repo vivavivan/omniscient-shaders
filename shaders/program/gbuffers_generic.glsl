@@ -7,6 +7,7 @@
 //   GB_ENTITY_COLOR - apply entityColor (hurt/creeper flash)
 //   GB_TERRAIN      - has mc_Entity block ids
 //   GB_HAND         - first-person hand
+//   GB_DISCARD      - draw nothing (vanilla sky dome/stars; see lib/sky.glsl)
 //
 // Deferred programs write: colortex0 = albedo (gamma), colortex1 = player-space normal,
 // colortex2 = (block light, sky light, material/10, lit flag).
@@ -18,6 +19,7 @@
 #ifdef GB_FORWARD
   #include "/lib/shadow.glsl"
   #include "/lib/lighting.glsl"
+  #include "/lib/sky.glsl"
 #endif
 
 varying vec2 texcoord;
@@ -60,6 +62,9 @@ uniform vec4 entityColor;
 #endif
 
 void main() {
+#ifdef GB_DISCARD
+    discard;                                // vanilla sky geometry: replaced by the procedural sky
+#endif
     vec4 color = glcolor;
 #ifndef GB_NO_TEXTURE
     color *= texture2D(texture, texcoord);

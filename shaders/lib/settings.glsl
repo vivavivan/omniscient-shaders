@@ -15,6 +15,20 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define SHADOW_DISTORT 0.85           // [0.70 0.75 0.80 0.85 0.90 0.95]
 #define COLORED_SHADOWS               // Light through stained glass takes its color
 #define GLASS_TINT_STRENGTH 1.0       // [0.5 0.75 1.0 1.25 1.5]
+#define SHADOW_BIAS 1.0               // [0.5 0.75 1.0 1.5 2.0 3.0]
+
+// ---- Sky ----------------------------------------------------------------------
+#define CLOUDS                        // Procedural 2D clouds (replace vanilla clouds)
+#define CLOUD_COVERAGE 0.45           // [0.2 0.3 0.4 0.45 0.5 0.6 0.7 0.8]
+#define CLOUD_HEIGHT 192.0            // [128.0 160.0 192.0 224.0 256.0]
+#define STARS                         // Procedural stars
+
+// ---- Water --------------------------------------------------------------------
+#define WATER_WAVE_STRENGTH 1.0       // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
+#define WATER_WAVE_SPEED 1.0          // [0.25 0.5 0.75 1.0 1.5 2.0]
+#define WATER_CLARITY 1.0             // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define WATER_REFLECTIONS             // Screen-space reflections on water
+#define SSR_STEPS 24                  // [8 12 16 24 32 48 64]
 
 // ---- Lighting -----------------------------------------------------------------
 #define SUN_BRIGHTNESS 3.0            // [1.5 2.0 2.5 3.0 3.5 4.0 5.0]

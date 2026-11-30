@@ -4,5 +4,6 @@
 #define DIM_NETHER
 #define GB_NO_TEXTURE
 #define GB_UNLIT
+#define GB_DISCARD
 #include "/program/gbuffers_generic.glsl"
 /* DRAWBUFFERS:012 */

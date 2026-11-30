@@ -10,12 +10,30 @@ uniform float rainStrength;
 uniform float far;
 uniform mat4 gbufferModelViewInverse;
 
-float sunElevation() {
-    return dot(normalize(sunPosition), normalize(upPosition));
+// Direction helpers in player space. Guarded: in the Nether these vectors can be zero and
+// normalize(0) is NaN, which shows up as black/white flicker after tonemapping.
+vec3 safeNormalize(vec3 v, vec3 fallback) {
+    float l = dot(v, v);
+    return l > 1e-8 ? v * inversesqrt(l) : fallback;
 }
 
+vec3 sunDirPlayer() {
+    return safeNormalize(mat3(gbufferModelViewInverse) * sunPosition, vec3(0.0, 1.0, 0.0));
+}
+
+// Must match the direction OptiFine renders the shadow map from (also in the End, where the
+// celestial angle is frozen), otherwise light and shadows disagree.
 vec3 lightDirPlayer() {
-    return normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    return safeNormalize(mat3(gbufferModelViewInverse) * shadowLightPosition, vec3(0.0, 1.0, 0.0));
+}
+
+float sunElevation() {
+    return sunDirPlayer().y;
+}
+
+vec3 sunColorAt(float e) {
+    float golden = 1.0 - smoothstep(0.02, 0.35, e);           // warm light low on the horizon
+    return mix(vec3(1.00, 0.93, 0.84), vec3(1.00, 0.50, 0.20), golden) * SUN_BRIGHTNESS;
 }
 
 // Direct (sun/moon) and sky-ambient light colors for the current time and dimension.
@@ -24,17 +42,15 @@ void lightColors(out vec3 direct, out vec3 ambientSky) {
     direct = vec3(0.0);
     ambientSky = vec3(0.0);
 #elif defined(DIM_END)
-    direct = vec3(0.55, 0.45, 0.80) * 0.9;
+    direct = vec3(0.60, 0.48, 0.85) * 1.1;
     ambientSky = vec3(0.10, 0.08, 0.16);
 #else
     float e = sunElevation();
     float day = smoothstep(-0.06, 0.10, e);
-    float golden = 1.0 - smoothstep(0.02, 0.35, e);            // warm light low on the horizon
-    vec3 sun  = mix(vec3(1.00, 0.93, 0.84), vec3(1.00, 0.52, 0.22), golden) * SUN_BRIGHTNESS;
     vec3 moon = vec3(0.32, 0.42, 0.70) * 0.12;
     // OptiFine swaps the shadow light between sun and moon at the horizon: fade through zero there.
     float swapFade = smoothstep(0.0, 0.07, abs(e));
-    direct = mix(moon, sun, day) * swapFade;
+    direct = mix(moon, sunColorAt(e), day) * swapFade;
     ambientSky = mix(vec3(0.018, 0.024, 0.045), vec3(0.32, 0.46, 0.78), day) * AMBIENT_BRIGHTNESS;
     direct *= 1.0 - 0.85 * rainStrength;
     ambientSky *= 1.0 - 0.45 * rainStrength;
@@ -51,6 +67,26 @@ vec3 blockLightColor(float blockLm) {
 #endif
 }
 
+// Light arriving from the sun/moon after shadows (rgb, includes glass tint), without NdotL.
+vec3 directTransmittance(vec3 normal, vec2 lm, vec3 playerPos, float material, float NdotL, float dither) {
+    vec3 transmit = vec3(1.0);
+#if defined(DIM_NETHER)
+    transmit = vec3(0.0);
+#else
+  #if defined(SHADOWS)
+    if (material != MAT_HAND && NdotL > 0.0) {
+        vec3 biasNormal = material == MAT_FOLIAGE ? vec3(0.0, 1.0, 0.0) : normal;
+        transmit = shadowLookup(playerPos, biasNormal, NdotL, dither);
+    }
+  #endif
+  #if defined(DIM_OVERWORLD)
+    // No direct sunlight deep inside caves, also beyond the shadow map range.
+    transmit *= smoothstep(0.0, 0.35, lm.y);
+  #endif
+#endif
+    return transmit;
+}
+
 // albedo: linear; normal: player space; lm: remapped 0..1 (block, sky); material: MAT_*.
 vec3 shade(vec3 albedo, vec3 normal, vec2 lm, vec3 playerPos, float material, float dither) {
     vec3 direct, ambientSky;
@@ -60,25 +96,7 @@ vec3 shade(vec3 albedo, vec3 normal, vec2 lm, vec3 playerPos, float material, fl
     float NdotL = saturate(dot(normal, L));
     if (material == MAT_FOLIAGE) NdotL = 0.35 + 0.65 * NdotL;   // thin plants: light passes through
 
-    vec3 transmit = vec3(0.0);
-#if !defined(DIM_NETHER)
-    if (NdotL > 0.0 && dot(direct, direct) > 0.0) {
-  #if defined(SHADOWS)
-        if (material == MAT_HAND) {
-            transmit = vec3(1.0);                                // hand depth is not world depth
-        } else {
-            vec3 biasNormal = material == MAT_FOLIAGE ? vec3(0.0, 1.0, 0.0) : normal;
-            transmit = shadowLookup(playerPos, biasNormal, NdotL, dither);
-        }
-  #else
-        transmit = vec3(1.0);
-  #endif
-    }
-  #if defined(DIM_OVERWORLD)
-    // No direct sunlight deep inside caves, also beyond the shadow map range.
-    transmit *= smoothstep(0.0, 0.35, lm.y);
-  #endif
-#endif
+    vec3 transmit = directTransmittance(normal, lm, playerPos, material, NdotL, dither);
 
     vec3 ambient = ambientSky * lm.y * lm.y * (0.75 + 0.25 * normal.y);
 #if defined(DIM_NETHER)
@@ -89,24 +107,4 @@ vec3 shade(vec3 albedo, vec3 normal, vec2 lm, vec3 playerPos, float material, fl
     ambient += blockLightColor(lm.x) + vec3(MIN_LIGHT);
 
     return albedo * (direct * NdotL * transmit + ambient);
-}
-
-vec3 applyFog(vec3 color, vec3 playerPos) {
-#ifdef FOG
-    float dist = length(playerPos);
-  #if defined(DIM_NETHER)
-    float fog = 1.0 - exp(-dist * 0.018);
-  #else
-    float fog = smoothstep(far * FOG_START, far, dist);
-    fog = max(fog, rainStrength * (1.0 - exp(-dist * 0.012)));
-  #endif
-    vec3 fc = toLinear(fogColor);
-  #if defined(DIM_OVERWORLD)
-    float e = sunElevation();
-    fc *= 0.25 + 0.75 * smoothstep(-0.15, 0.15, e);              // darker fog at night
-  #endif
-    return mix(color, fc, saturate(fog));
-#else
-    return color;
-#endif
 }

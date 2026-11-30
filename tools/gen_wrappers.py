@@ -23,7 +23,7 @@ PROGRAMS = {
     "gbuffers_basic":        ("gbuffers_generic", ["GB_NO_TEXTURE", "GB_UNLIT"],        "012", None),
     "gbuffers_textured":     ("gbuffers_generic", [],                                   "012", None),
     "gbuffers_textured_lit": ("gbuffers_generic", [],                                   "012", None),
-    "gbuffers_skybasic":     ("gbuffers_generic", ["GB_NO_TEXTURE", "GB_UNLIT"],        "012", None),
+    "gbuffers_skybasic":     ("gbuffers_generic", ["GB_NO_TEXTURE", "GB_UNLIT", "GB_DISCARD"], "012", None),
     "gbuffers_skytextured":  ("gbuffers_generic", ["GB_UNLIT"],                         "012", None),
     "gbuffers_clouds":       ("gbuffers_generic", ["GB_UNLIT"],                         "012", None),
     "gbuffers_terrain":      ("gbuffers_generic", ["GB_TERRAIN"],                       "012", None),
@@ -32,10 +32,11 @@ PROGRAMS = {
     "gbuffers_hand":         ("gbuffers_generic", ["GB_HAND"],                          "012", None),
     "gbuffers_armor_glint":  ("gbuffers_generic", ["GB_OVERLAY"],                       "0",   None),
     "gbuffers_spidereyes":   ("gbuffers_generic", ["GB_OVERLAY"],                       "0",   None),
-    "gbuffers_water":        ("gbuffers_generic", ["GB_TERRAIN", "GB_FORWARD"],         "0",   None),
+    "gbuffers_water":        ("gbuffers_water",   [],                                   "03",  None),
     "gbuffers_hand_water":   ("gbuffers_generic", ["GB_HAND", "GB_FORWARD"],            "0",   None),
     "gbuffers_weather":      ("gbuffers_generic", ["GB_FORWARD"],                       "0",   None),
     "deferred":              ("deferred",         [],                                   "0",   None),
+    "composite":             ("composite",        [],                                   "0",   None),
     "final":                 ("final",            [],                                   None,  None),
 }
 

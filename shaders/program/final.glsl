@@ -21,6 +21,9 @@ vec3 tonemapACES(vec3 x) {
 
 void main() {
     vec3 hdr = texture2D(colortex0, texcoord).rgb * EXPOSURE;
+    // Safety net: Metal's min/max return the non-NaN operand, so this also scrubs NaN/Inf that
+    // would otherwise flicker black/white. Root causes are guarded where they arise.
+    hdr = min(max(hdr, vec3(0.0)), vec3(65000.0));
 #if DEBUG_VIEW == 0
     vec3 ldr = tonemapACES(hdr);
 #else

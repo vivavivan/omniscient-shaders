@@ -6,11 +6,15 @@ const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA16;
 const int colortex2Format = RGBA8;
 const vec4 colortex2ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const int colortex3Format = RGBA16F;
+const vec4 colortex3ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const vec4 colortex0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
 #include "/lib/common.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/lighting.glsl"
+#include "/lib/sky.glsl"
 
 varying vec2 texcoord;
 
@@ -33,12 +37,21 @@ void main() {
     vec4 data = texture2D(colortex2, texcoord);
     float depth = texture2D(depthtex0, texcoord).x;
     vec3 color = toLinear(albedo.rgb);
+    vec4 viewPos = gbufferProjectionInverse * vec4(vec3(texcoord, depth) * 2.0 - 1.0, 1.0);
+    viewPos /= viewPos.w;
+    vec3 playerPos = (gbufferModelViewInverse * viewPos).xyz;
 
-    if (data.a > 0.5 && depth < 1.0) {
+    if (depth >= 1.0) {
+        // Sky. Vanilla sky geometry is discarded; only sky *textures* (moon, End sky) remain in
+        // colortex0 (cleared to black), and are added on top of our procedural sky.
+        vec3 dir = safeNormalize(playerPos, vec3(0.0, 1.0, 0.0));
+#if defined(DIM_END)
+        color = color * 0.9 + skyBase(dir);
+#else
+        color = skyColor(dir, true) + color * 1.5;
+#endif
+    } else if (data.a > 0.5) {
         vec3 normal = normalize(texture2D(colortex1, texcoord).xyz * 2.0 - 1.0);
-        vec4 viewPos = gbufferProjectionInverse * vec4(vec3(texcoord, depth) * 2.0 - 1.0, 1.0);
-        viewPos /= viewPos.w;
-        vec3 playerPos = (gbufferModelViewInverse * viewPos).xyz;
         float material = floor(data.b * 10.0 + 0.5);
         float dither = interleavedGradientNoise(gl_FragCoord.xy);
 
@@ -59,6 +72,9 @@ void main() {
         color = t;
   #endif
 #endif
+    } else {
+        // Unlit geometry in front of the sky (lines, vanilla clouds if enabled): fog only.
+        color = applyFog(color, playerPos);
     }
 #if DEBUG_VIEW == 2
     color *= dimensionDebugColor();

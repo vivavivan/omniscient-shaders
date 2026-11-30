@@ -76,7 +76,57 @@ int main(int argc, char **argv) {
         putchar('\n');
         return 0;
     }
-    if (argc != 2) { fprintf(stderr, "usage: gltest <manifest> | --extensions\n"); return 255; }
+    // Offscreen render: gltest --render out.ppm W H vsh fsh [name=v1,v2,...]...
+    // Draws a fullscreen quad (texcoord 0..1), binds a random 256x256 RGBA noise texture to
+    // "noisetex", sets float/vec uniforms from the arguments and writes a binary PPM.
+    if (argc >= 7 && strcmp(argv[1], "--render") == 0) {
+        int W = atoi(argv[3]), H = atoi(argv[4]);
+        int vok = 0, fok = 0;
+        GLuint vs = compile(GL_VERTEX_SHADER, argv[5], &vok), fs = compile(GL_FRAGMENT_SHADER, argv[6], &fok);
+        if (!vok || !fok) return 1;
+        GLuint p = glCreateProgram();
+        glAttachShader(p, vs); glAttachShader(p, fs); glLinkProgram(p);
+        GLint st = 0; glGetProgramiv(p, GL_LINK_STATUS, &st);
+        if (!st) { char log[4096]; glGetProgramInfoLog(p, sizeof log, NULL, log); print_log("[link] ", log); return 1; }
+        GLuint fbo, rb; glGenFramebuffersEXT(1, &fbo); glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
+        glGenRenderbuffersEXT(1, &rb); glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, rb);
+        glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_RGBA8, W, H);
+        glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_RENDERBUFFER_EXT, rb);
+        glViewport(0, 0, W, H);
+        glUseProgram(p);
+        // noise texture, deterministic
+        unsigned char *noise = malloc(256 * 256 * 4); unsigned int seed = 12345;
+        for (int i = 0; i < 256 * 256 * 4; i++) { seed = seed * 1103515245u + 12345u; noise[i] = (unsigned char)(seed >> 16); }
+        GLuint tex; glGenTextures(1, &tex); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, noise);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        GLint loc = glGetUniformLocation(p, "noisetex"); if (loc >= 0) glUniform1i(loc, 1);
+        for (int a = 7; a < argc; a++) {
+            char name[128]; float v[16]; int n = 0;
+            const char *eq = strchr(argv[a], '='); if (!eq) continue;
+            snprintf(name, sizeof name, "%.*s", (int)(eq - argv[a]), argv[a]);
+            for (const char *q = eq + 1; *q && n < 16; ) { v[n++] = strtof(q, (char **)&q); if (*q == ',') q++; else break; }
+            loc = glGetUniformLocation(p, name);
+            if (loc < 0) { printf("    [warn] uniform %s not active\n", name); continue; }
+            if (n == 1) glUniform1f(loc, v[0]); else if (n == 2) glUniform2fv(loc, 1, v);
+            else if (n == 3) glUniform3fv(loc, 1, v); else if (n == 4) glUniform4fv(loc, 1, v);
+            else if (n == 16) glUniformMatrix4fv(loc, 1, GL_FALSE, v);
+        }
+        glClearColor(1, 0, 1, 1); glClear(GL_COLOR_BUFFER_BIT);
+        glBegin(GL_QUADS);
+        glTexCoord2f(0, 0); glVertex2f(-1, -1); glTexCoord2f(1, 0); glVertex2f(1, -1);
+        glTexCoord2f(1, 1); glVertex2f(1, 1);   glTexCoord2f(0, 1); glVertex2f(-1, 1);
+        glEnd(); glFinish();
+        unsigned char *px = malloc((size_t)W * H * 4);
+        glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        FILE *o = fopen(argv[2], "wb"); fprintf(o, "P6\n%d %d\n255\n", W, H);
+        for (int y = H - 1; y >= 0; y--) for (int x = 0; x < W; x++) fwrite(px + ((size_t)y * W + x) * 4, 1, 3, o);
+        fclose(o);
+        printf("rendered %s\n", argv[2]);
+        return 0;
+    }
+    if (argc != 2) { fprintf(stderr, "usage: gltest <manifest> | --extensions | --render ...\n"); return 255; }
 
     printf("# %s | %s | GLSL %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION),
            glGetString(GL_SHADING_LANGUAGE_VERSION));

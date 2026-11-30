@@ -1,0 +1,154 @@
+// Procedural sky (overworld), clouds, stars, sun disk and fog. Linear HDR.
+// Replaces the vanilla sky geometry entirely (its dome/void seam showed as a line at the horizon).
+// Requires: common.glsl, lighting.glsl.
+
+uniform vec3 cameraPosition;
+uniform float frameTimeCounter;
+uniform sampler2D noisetex;
+const int noiseTextureResolution = 256;
+
+float noise2D(vec2 p) {                       // smooth value noise from OptiFine's random noise texture
+    return texture2D(noisetex, p / float(noiseTextureResolution)).r;
+}
+
+// detail: 0..1, fewer high-frequency octaves when far away (prevents shimmering "grit").
+float fbm(vec2 p, float detail) {
+    float v = 0.0, a = 0.5, norm = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float w = saturate(detail * 4.0 - float(i) + 1.0);   // fade out octave i as detail drops
+        v += a * w * noise2D(p);
+        norm += a * w;
+        p = p * 2.03 + vec2(17.1, 9.7);
+        a *= 0.5;
+    }
+    return v / max(norm, 1e-3);
+}
+
+// Henyey-Greenstein phase function (forward scattering around the sun).
+float phaseHG(float cosTheta, float g) {
+    float g2 = g * g;
+    return (1.0 - g2) / (12.566371 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4), 1.5));
+}
+
+// Sky radiance seen in player-space direction `dir` (normalized). Without sun disk / clouds.
+vec3 skyBase(vec3 dir) {
+#if defined(DIM_NETHER)
+    return toLinear(fogColor) * 0.6;
+#elif defined(DIM_END)
+    return vec3(0.012, 0.008, 0.02);
+#else
+    vec3 sunDir = sunDirPlayer();
+    float e = sunDir.y;
+    float day = smoothstep(-0.12, 0.12, e);
+    float twilight = 1.0 - smoothstep(0.0, 0.30, abs(e + 0.03));   // sunrise/sunset strength
+
+    vec3 zenith  = mix(vec3(0.0035, 0.0055, 0.014), vec3(0.075, 0.20, 0.58), day);
+    vec3 horizon = mix(vec3(0.010, 0.014, 0.028), vec3(0.50, 0.66, 0.92), day);
+
+    float cosSun = dot(dir, sunDir);
+    float towardSun = saturate(cosSun * 0.5 + 0.5);
+    // Twilight: orange/red band on the horizon, strongest toward the sun.
+    vec3 dusk = mix(vec3(0.42, 0.20, 0.30), vec3(1.00, 0.42, 0.12), towardSun * towardSun);
+    horizon = mix(horizon, dusk * (0.35 + 0.65 * towardSun), twilight * 0.85);
+    zenith  = mix(zenith, vec3(0.08, 0.10, 0.22), twilight * 0.35);
+
+    // Height gradient. max(dir.y,0) makes everything below the horizon equal to the horizon color,
+    // then a smooth darkening -> continuous, no seam.
+    float up = max(dir.y, 0.0);
+    float t = pow(1.0 - up, 4.0);
+    vec3 col = mix(zenith, horizon, t);
+    col *= mix(1.0, 0.55, smoothstep(0.0, -0.4, dir.y));
+
+    // Mie glow around the sun (also during the day: bright halo).
+    vec3 sunCol = sunColorAt(e);
+    col += sunCol * phaseHG(cosSun, 0.78) * 0.06 * (day * 0.6 + twilight) * smoothstep(-0.25, 0.0, e);
+
+    // Rain: grey and darker.
+    float grey = dot(col, vec3(0.3, 0.55, 0.15));
+    col = mix(col, vec3(grey) * 0.7, rainStrength * 0.8);
+    return col;
+#endif
+}
+
+vec3 drawStars(vec3 dir) {
+#if defined(STARS) && defined(DIM_OVERWORLD)
+    float night = 1.0 - smoothstep(-0.20, 0.05, sunElevation());
+    if (night <= 0.0 || dir.y <= 0.0) return vec3(0.0);
+    vec3 p = floor(dir * 220.0);
+    float h = fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+    float star = smoothstep(0.9965, 1.0, h);
+    return vec3(0.75, 0.85, 1.0) * star * 0.6 * night * (1.0 - rainStrength) * smoothstep(0.0, 0.15, dir.y);
+#else
+    return vec3(0.0);
+#endif
+}
+
+vec3 drawSun(vec3 dir) {
+#if defined(DIM_OVERWORLD)
+    vec3 sunDir = sunDirPlayer();
+    float cosSun = dot(dir, sunDir);
+    float disk = smoothstep(0.99955, 0.99975, cosSun);
+    return sunColorAt(sunDir.y) * disk * 60.0 * (1.0 - rainStrength) * smoothstep(-0.05, 0.02, sunDir.y);
+#else
+    return vec3(0.0);
+#endif
+}
+
+// Returns rgb = cloud color, a = coverage (0..1) for a sky direction.
+vec4 drawClouds(vec3 dir) {
+#if defined(CLOUDS) && defined(DIM_OVERWORLD)
+    if (dir.y <= 0.01) return vec4(0.0);
+    float camY = cameraPosition.y;
+    if (camY > CLOUD_HEIGHT) return vec4(0.0);
+    float dist = (CLOUD_HEIGHT - camY) / dir.y;
+    vec2 p = (cameraPosition.xz + dir.xz * dist) * 0.012 + vec2(frameTimeCounter * 0.02, 0.0);
+    // fewer octaves toward the horizon, where one pixel covers a huge cloud area
+    float detail = saturate(dir.y * 6.0);
+    float n = fbm(p, detail);
+    float coverage = CLOUD_COVERAGE + rainStrength * 0.3;
+    float d = smoothstep(1.0 - coverage, 1.0 - coverage + 0.25, n);
+    // fade toward the horizon (noisetex has no mipmaps: far samples would alias into grit)
+    d *= smoothstep(0.05, 0.22, dir.y);
+
+    vec3 direct, ambient;
+    lightColors(direct, ambient);
+    float cosSun = dot(dir, lightDirPlayer());
+    // Thicker parts are darker underneath; silver lining toward the sun.
+    float thickness = smoothstep(1.0 - coverage, 1.0, n);
+    vec3 col = ambient * 1.4 + direct * (0.45 - 0.3 * thickness) + direct * phaseHG(cosSun, 0.6) * 0.6;
+    col = mix(col, skyBase(dir), 0.25);                     // a bit of aerial perspective
+    col = mix(col, vec3(dot(col, vec3(0.33))) * 0.6, rainStrength * 0.7);
+    return vec4(col, d * 0.92);
+#else
+    return vec4(0.0);
+#endif
+}
+
+// Full sky for a direction. includeSun: false for reflections that add their own specular.
+vec3 skyColor(vec3 dir, bool includeSun) {
+    vec3 col = skyBase(dir) + drawStars(dir);
+    if (includeSun) col += drawSun(dir);
+    vec4 clouds = drawClouds(dir);
+    return mix(col, clouds.rgb, clouds.a);
+}
+
+vec3 applyFog(vec3 color, vec3 playerPos) {
+#ifdef FOG
+    float dist = length(playerPos);
+  #if defined(DIM_NETHER)
+    float fog = 1.0 - exp(-dist * 0.018);
+    vec3 fc = toLinear(fogColor) * 0.6;
+  #elif defined(DIM_END)
+    float fog = smoothstep(far * FOG_START, far, dist) * 0.8;
+    vec3 fc = vec3(0.03, 0.02, 0.05);
+  #else
+    float fog = smoothstep(far * FOG_START, far, dist);
+    fog = max(fog, rainStrength * (1.0 - exp(-dist * 0.012)));
+    // Fog takes the color of the sky behind it -> terrain fades seamlessly into the horizon.
+    vec3 fc = skyBase(safeNormalize(playerPos, vec3(0.0, 1.0, 0.0)));
+  #endif
+    return mix(color, fc, saturate(fog));
+#else
+    return color;
+#endif
+}
