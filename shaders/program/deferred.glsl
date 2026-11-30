@@ -46,7 +46,7 @@ void main() {
         // colortex0 (cleared to black), and are added on top of our procedural sky.
         vec3 dir = safeNormalize(playerPos, vec3(0.0, 1.0, 0.0));
 #if defined(DIM_END)
-        color = color * 0.9 + skyBase(dir);
+        color = color * 0.08 + skyBase(dir);                   // vanilla End sky texture: faint
 #else
         color = skyColor(dir, true) + color * 1.5;
 #endif

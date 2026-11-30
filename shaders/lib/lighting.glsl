@@ -51,8 +51,8 @@ void lightColors(out vec3 direct, out vec3 ambientSky) {
     direct = vec3(0.0);
     ambientSky = vec3(0.0);
 #elif defined(DIM_END)
-    direct = vec3(0.60, 0.48, 0.85) * 1.1;
-    ambientSky = vec3(0.10, 0.08, 0.16);
+    direct = vec3(0.62, 0.45, 0.95) * 0.85;
+    ambientSky = vec3(0.055, 0.040, 0.095);
 #else
     float e = sunElevation();
     float day = smoothstep(-0.06, 0.10, e);
@@ -152,7 +152,9 @@ vec3 shade(vec3 albedo, vec3 normal, vec2 lm, vec3 playerPos, float material, fl
 
     vec3 ambient = ambientSky * lm.y * lm.y * (0.75 + 0.25 * normal.y);
 #if defined(DIM_NETHER)
-    ambient = toLinear(fogColor) * 0.35 + vec3(0.06, 0.03, 0.02);
+    // Warm, slightly brighter ambient; surfaces low near the lava sea get extra orange light.
+    float lavaGlow = 1.0 - smoothstep(26.0, 60.0, playerPos.y + cameraPosition.y);
+    ambient = toLinear(fogColor) * 0.45 + vec3(0.075, 0.035, 0.022) + vec3(0.18, 0.06, 0.015) * lavaGlow * NETHER_LAVA_GLOW;
 #elif defined(DIM_END)
     ambient = ambientSky;
 #endif

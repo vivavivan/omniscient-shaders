@@ -28,12 +28,34 @@ float phaseHG(float cosTheta, float g) {
     return (1.0 - g2) / (12.566371 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4), 1.5));
 }
 
+// Nether air: dark crimson (biome fog color), glowing orange toward the lava sea (y ~31).
+vec3 netherFogColor(float worldY) {
+    vec3 base = toLinear(fogColor) * 0.45 + vec3(0.025, 0.006, 0.004);
+    float lavaGlow = 1.0 - smoothstep(26.0, 70.0, worldY);
+    return base + vec3(0.30, 0.09, 0.02) * lavaGlow * NETHER_LAVA_GLOW;
+}
+
+// End: dark void with purple/teal nebulae, dense stars and a faint glow toward the light.
+vec3 endSky(vec3 dir) {
+    vec3 col = vec3(0.008, 0.005, 0.014);
+    vec2 p = dir.xz / (1.0 + abs(dir.y)) * 3.0 + vec2(dir.y * 1.7, 0.0);
+    float n1 = fbm(p * 2.0 + vec2(3.1, 7.7), 1.0);
+    float n2 = fbm(p * 1.3 + vec2(11.0, 2.0), 1.0);
+    col += vec3(0.11, 0.035, 0.20) * pow(n1, 3.0) * 2.2;
+    col += vec3(0.015, 0.07, 0.09) * pow(n2, 4.0) * 2.5;
+    vec3 q = floor(dir * 260.0);
+    float h = fract(sin(dot(q, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+    col += mix(vec3(0.8, 0.7, 1.0), vec3(0.7, 0.9, 1.0), fract(h * 7.0)) * smoothstep(0.9955, 1.0, h) * 0.8;
+    col += vec3(0.25, 0.15, 0.40) * phaseHG(dot(dir, lightDirPlayer()), 0.7) * 0.15;
+    return col;
+}
+
 // Sky radiance seen in player-space direction `dir` (normalized). Without sun disk / clouds.
 vec3 skyBase(vec3 dir) {
 #if defined(DIM_NETHER)
-    return toLinear(fogColor) * 0.6;
+    return netherFogColor(cameraPosition.y + dir.y * 48.0);
 #elif defined(DIM_END)
-    return vec3(0.012, 0.008, 0.02);
+    return endSky(dir);
 #else
     vec3 sunDir = sunDirPlayer();
     float e = sunDir.y;
@@ -209,11 +231,11 @@ vec3 applyFog(vec3 color, vec3 playerPos) {
 #ifdef FOG
     float dist = length(playerPos);
   #if defined(DIM_NETHER)
-    float fog = 1.0 - exp(-dist * 0.018);
-    vec3 fc = toLinear(fogColor) * 0.6;
+    float fog = 1.0 - exp(-dist * 0.011 * NETHER_FOG_DENSITY);
+    vec3 fc = netherFogColor(cameraPosition.y + playerPos.y * 0.5);
   #elif defined(DIM_END)
-    float fog = smoothstep(far * FOG_START, far, dist) * 0.8;
-    vec3 fc = vec3(0.03, 0.02, 0.05);
+    float fog = max(1.0 - exp(-dist * 0.005 * END_FOG_DENSITY), smoothstep(far * FOG_START, far, dist));
+    vec3 fc = vec3(0.045, 0.028, 0.075);
   #else
     float fog = smoothstep(far * FOG_START, far, dist);
     fog = max(fog, rainStrength * (1.0 - exp(-dist * 0.012)));

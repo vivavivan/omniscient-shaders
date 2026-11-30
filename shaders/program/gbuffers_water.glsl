@@ -30,7 +30,8 @@ void main() {
     glcolor  = gl_Color;
     playerPos = (gbufferModelViewInverse * viewPos).xyz;
     normalPlayer = normalize(mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal));
-    isWater = (mc_Entity.x == 8.0 || mc_Entity.x == 9.0) ? 1.0 : 0.0;
+    // 1 = water, 2 = nether portal (glows), 0 = other translucents (stained glass, ice)
+    isWater = (mc_Entity.x == 8.0 || mc_Entity.x == 9.0) ? 1.0 : (mc_Entity.x == 90.0 ? 2.0 : 0.0);
 }
 #endif
 
@@ -116,11 +117,17 @@ void main() {
     float dither = interleavedGradientNoise(gl_FragCoord.xy);
     vec3 n = normalize(normalPlayer);
 
-    if (isWater < 0.5) {
-        // Stained glass, ice, ...: plain forward shading.
+    if (isWater < 0.5 || isWater > 1.5) {
+        // Stained glass, ice, portals...: plain forward shading.
         if (tex.a < 0.1) discard;
         vec3 lit = shade(toLinear(tex.rgb), n, lmcoord, playerPos, MAT_DEFAULT, dither);
-        gl_FragData[0] = vec4(applyFog(lit, playerPos), tex.a);
+  #ifdef EMISSIVE_BLOCKS
+        if (isWater > 1.5) lit += toLinear(tex.rgb) * EMISSIVE_STRENGTH * 0.6;   // portal glow
+  #endif
+        // Portals arrive with (near) zero alpha here (vertex color), which made them invisible:
+        // give them a fixed opacity.
+        float alpha = isWater > 1.5 ? 0.8 : tex.a;
+        gl_FragData[0] = vec4(applyFog(lit, playerPos), alpha);
         gl_FragData[1] = vec4(0.0);
         gl_FragData[2] = vec4(0.0);
         return;

@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.path.join(ROOT, "build", "shots")
 GAME_PROCESS = "java"
 
-KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15, "p": 35, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25}
+KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15, "p": 35, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "w": 13, "a": 0, "s": 1, "d": 2}
 
 
 def osa(script):
@@ -167,6 +167,24 @@ def key_combo(hold, press):
         time.sleep(0.12)
 
 
+def hold(name, seconds):
+    """Hold a key (e.g. walk with w/a/s/d) for `seconds` via CoreGraphics key events."""
+    import ctypes
+    import ctypes.util
+    focus_game()
+    cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+    cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+    cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+    cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+    cg.CFRelease.argtypes = [ctypes.c_void_p]
+    for down in (True, False):
+        ev = cg.CGEventCreateKeyboardEvent(None, KEYCODES[name], down)
+        cg.CGEventPost(0, ev)
+        cg.CFRelease(ev)
+        if down:
+            time.sleep(seconds)
+
+
 def reload_shaders():
     """Keyboard-only shader reload (F3+R). No mouse clicks: a click that misses a menu would
     attack/break blocks in the world."""
@@ -247,6 +265,8 @@ if __name__ == "__main__":
         click(float(args[0]), float(args[1]))
     elif action == "reload":
         reload_shaders()
+    elif action == "hold":
+        hold(args[0], float(args[1]))
     elif action == "place":
         place(args[0], args[1], args[2], " ".join(args[3:]))
     elif action == "scroll":

@@ -58,6 +58,9 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 // ---- Atmosphere ---------------------------------------------------------------
 #define FOG                           // Distance fog
 #define FOG_START 0.65                // [0.3 0.4 0.5 0.6 0.65 0.7 0.8 0.9]
+#define NETHER_FOG_DENSITY 1.0        // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define NETHER_LAVA_GLOW 1.0          // [0.0 0.5 1.0 1.5 2.0] Orange glow of the air near the lava sea
+#define END_FOG_DENSITY 1.0           // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define VOLUMETRIC_LIGHT              // Light shafts through the air (shadow-map ray march, colored by glass)
 #define VL_SAMPLES 12                 // [6 8 12 16 24 32]
 #define VL_DENSITY 1.0                // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
