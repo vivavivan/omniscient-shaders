@@ -65,17 +65,44 @@ float waterHeight(vec2 p, float detail) {
     return h;
 }
 
+// Falling water: streaks stretched along the fall direction, scrolling down.
+vec3 waterfallNormal(vec3 worldPos, vec3 flatNormal) {
+    float t = frameTimeCounter * WATER_WAVE_SPEED;
+    // Horizontal coordinate along the face, vertical coordinate scrolls downward.
+    vec3 side = normalize(cross(flatNormal, vec3(0.0, 1.0, 0.0)) + 1e-5);
+    float u = dot(worldPos, side);
+    vec2 q = vec2(u * 3.0, worldPos.y * 0.6 + t * 2.4);
+    const float eps = 0.04;
+    float h0 = smoothNoise(q);
+    float hu = smoothNoise(q + vec2(eps * 3.0, 0.0));
+    float hv = smoothNoise(q + vec2(0.0, eps * 0.6));
+    float s = 0.6 * WATER_WAVE_STRENGTH;
+    vec3 up = vec3(0.0, 1.0, 0.0);
+    return normalize(flatNormal - side * (hu - h0) / eps * s * 0.25 - up * (hv - h0) / eps * s * 0.25);
+}
+
 vec3 waterNormal(vec3 worldPos, vec3 flatNormal, float dist) {
-    if (flatNormal.y < 0.5) return flatNormal;            // waterfalls / sides: keep flat
+    if (flatNormal.y < 0.5) return waterfallNormal(worldPos, flatNormal);
     // Fewer small ripples far away: they would only alias into noise.
     float detail = 1.0 - smoothstep(8.0, 40.0, dist);
-    float strength = WATER_WAVE_STRENGTH * mix(0.45, 1.0, detail);
-    const float eps = 0.05;
+    // Calm by default: big waves break reflections into noise (reference: still river water).
+    float strength = WATER_WAVE_STRENGTH * 0.55 * mix(0.45, 1.0, detail);
     vec2 p = worldPos.xz;
+    // Flowing water: its top face is tilted toward downhill, so normal.xz is the flow direction.
+    // Shift the wave pattern along it (and make it choppier) so the water visibly runs.
+    vec2 slope = flatNormal.xz;
+    float flowing = smoothstep(0.02, 0.10, length(slope));
+    if (flowing > 0.0) {
+        p -= normalize(slope) * frameTimeCounter * WATER_WAVE_SPEED * 1.6 * flowing;
+        strength *= 1.0 + flowing;
+    }
+    const float eps = 0.05;
     float h0 = waterHeight(p, detail);
     float hx = waterHeight(p + vec2(eps, 0.0), detail);
     float hz = waterHeight(p + vec2(0.0, eps), detail);
-    return normalize(vec3(-(hx - h0) / eps * strength, 1.0, -(hz - h0) / eps * strength));
+    vec3 wn = normalize(vec3(-(hx - h0) / eps * strength, 1.0, -(hz - h0) / eps * strength));
+    // keep the tilt of sloped (flowing) faces
+    return normalize(wn + vec3(slope.x, 0.0, slope.y));
 }
 
 // Spheremap normal encoding (Lambert azimuthal; view-space normals)
@@ -100,48 +127,51 @@ void main() {
     }
 
     vec3 worldPos = playerPos + cameraPosition;
-    vec3 wn = waterNormal(worldPos, n, length(playerPos));
     vec3 V = safeNormalize(playerPos, vec3(0.0, 0.0, 1.0));   // camera -> surface
-    if (isEyeInWater == 1) wn = -wn;                          // looking up from below
+    // Waves are computed on the upward orientation; seen from below Minecraft draws a separate
+    // downward-facing face, so the normal is then flipped to face the camera.
+    vec3 wn = waterNormal(worldPos, vec3(n.x, abs(n.y), n.z), length(playerPos));
+    if (dot(wn, V) > 0.0) wn = -wn;
 
     float cosV = saturate(dot(-V, wn));
-    // Schlick with F0 of water, capped: a perfect mirror at grazing angles hides the water body
-    // completely and makes every small wave look like chrome.
-    // Cap 0.5: standing at the shore the view is grazing (fresnel 0.4-0.8), and reflecting the
-    // bright sky that strongly made the water read as white ice.
-    float fresnel = min(0.02 + 0.98 * pow(1.0 - cosV, 5.0), 0.4);
-    if (isEyeInWater == 1) fresnel *= 0.3;
+    float fresnel;
+    if (isEyeInWater == 1) {
+        // From below: total internal reflection at grazing angles. Physically it starts at 48.6 deg
+        // (cos 0.66), which hides the world above almost entirely; stylized to grazing views only.
+        // composite fills the reflected color with the underwater fog.
+        fresnel = 1.0 - smoothstep(0.15, 0.35, cosV);
+    } else {
+        // Schlick (F0 water), lifted a bit and capped: stylized toward a clean, reflective river
+        // look without turning into a chrome mirror at grazing angles.
+        fresnel = min(0.05 + 0.98 * pow(1.0 - cosV, 5.0), 0.65);
+    }
 
-    // Sky reflection (SSR in composite replaces it where scene geometry is hit).
+    // Sun/moon glint, shadowed (sparkles on the waves). Scalar; composite colors it.
     vec3 R = reflect(V, wn);
-    // Grazing reflections would show the almost white horizon; a rough surface averages over a
-    // cone that reaches higher, bluer sky -> tilt the lookup up a little.
-    R.y = max(abs(R.y), 0.08);
-    R = normalize(R);
-    float skyVis = lmcoord.y * lmcoord.y;
-    // Ripples blur the reflection and absorb some light: not a perfect mirror. Stylized darker
-    // than physical, otherwise shore views (grazing, ~40 % sky) read as pale ice. The vanilla
-    // water texture modulates it so the surface keeps visible structure.
-    float texVar = clamp(dot(texture2D(texture, texcoord).rgb, vec3(0.333)) * 1.7, 0.55, 1.35);
-    vec3 refl = skyReflection(R) * skyVis * 0.55 * texVar;
-
-    // Sun/moon specular highlight, shadowed (sparkles on the waves).
-    vec3 direct, ambientSky;
-    lightColors(direct, ambientSky);
     vec3 L = lightDirPlayer();
     float NdotL = saturate(dot(n, L));
     vec3 transmit = directTransmittance(n, lmcoord, playerPos, MAT_DEFAULT, max(NdotL, 0.2), dither);
     float specPow = 900.0;
     float spec = pow(saturate(dot(R, L)), specPow) * (specPow + 8.0) / 25.0;
-    refl += direct * transmit * spec * 2.5;
+    spec *= dot(transmit, vec3(0.333)) * float(isEyeInWater == 0);
 
-    // Light available for in-water scattering (scalar; the water color is applied in composite).
+    // Light available for in-water scattering (the water color is applied in composite).
+    vec3 direct, ambientSky;
+    lightColors(direct, ambientSky);
     vec3 inLight = direct * NdotL * transmit + ambientSky * lmcoord.y + blockLightColor(lmcoord.x);
     float scatterLight = dot(inLight, vec3(0.3, 0.5, 0.2));
 
+    // Sky visibility (no sky reflection in caves) and optional vanilla texture detail.
+    float texVar = clamp(dot(texture2D(texture, texcoord).rgb, vec3(0.333)) * 1.7, 0.55, 1.35);
+    float skyVis = lmcoord.y * lmcoord.y * mix(1.0, texVar, WATER_TEXTURE);
+
+    // NOTE: OptiFine M6 ignores blend.<program>.<buffer>: every buffer is alpha-blended with its
+    // OWN alpha. Data buffers must therefore write alpha = 1 (src*1 + dst*0 = exact value);
+    // an alpha > 1 here multiplied the data (water turned white).
     vec3 viewNormal = normalize(mat3(gbufferModelView) * wn);
     gl_FragData[0] = vec4(0.0);                                // alpha 0: leaves the scene untouched
-    gl_FragData[1] = vec4(encodeNormal(viewNormal), fresnel, max(lmcoord.y, 0.01));
-    gl_FragData[2] = vec4(refl, scatterLight);
+    // fresnel doubles as the "is water" flag in composite (> 0): never exactly 0.
+    gl_FragData[1] = vec4(encodeNormal(viewNormal), max(fresnel, 0.002), 1.0);
+    gl_FragData[2] = vec4(spec, scatterLight, skyVis, 1.0);
 }
 #endif

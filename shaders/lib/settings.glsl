@@ -33,6 +33,9 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define WATER_WAVE_STRENGTH 1.0       // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_WAVE_SPEED 1.0          // [0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_CLARITY 1.0             // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define WATER_COLOR 0                 // [0 1 2] 0 blue, 1 turquoise, 2 green
+#define WATER_TEXTURE 0.0             // [0.0 0.25 0.5 0.75 1.0] How much the vanilla water texture shows in reflections
+#define UNDERWATER_FOG_DENSITY 1.0    // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define WATER_REFLECTIONS             // Screen-space reflections on water
 #define SSR_STEPS 24                  // [8 12 16 24 32 48 64]
 #define RAIN_REFLECTIONS              // Wet ground and puddles reflect the scene while it rains

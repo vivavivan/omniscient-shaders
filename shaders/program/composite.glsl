@@ -68,10 +68,17 @@ vec3 traceSSR(vec3 viewPos, vec3 dir, float dither) {
     // Shorten the ray to the screen border.
     vec2 maxT = mix((vec2(1.0) - start.xy) / max(delta.xy, vec2(1e-6)), -start.xy / min(delta.xy, vec2(-1e-6)), step(delta.xy, vec2(0.0)));
     float t = min(1.0, min(maxT.x, maxT.y));
-    vec3 stepv = delta * t / float(SSR_STEPS);
-    vec3 pos = start + stepv * (0.5 + dither);
+    vec3 ray = delta * t;
+    vec3 pos = start;
+    vec3 stepv = vec3(0.0);
 
+    // Steps grow along the ray (t^1.7): fine near the surface, where reflections are sharp and
+    // objects are close; coarse far away.
     for (int i = 0; i < SSR_STEPS; i++) {
+        float f = pow((float(i) + dither) / float(SSR_STEPS), 1.7);
+        vec3 next = start + ray * f;
+        stepv = next - pos;
+        pos = next;
         float d = texture2D(depthtex1, pos.xy).x;
         if (pos.z > d && d < 1.0) {
             // thickness test in linear depth avoids hits "behind" thin objects
@@ -87,17 +94,36 @@ vec3 traceSSR(vec3 viewPos, vec3 dir, float dither) {
                 return vec3(b.xy, 1.0);
             }
         }
-        pos += stepv;
         if (pos.x < 0.0 || pos.x > 1.0 || pos.y < 0.0 || pos.y > 1.0) break;
     }
     return vec3(0.0);
 }
 
-// Absorption per block of water (red goes first -> turquoise, darker with depth).
-vec3 waterAbsorption() { return vec3(0.55, 0.16, 0.11) / WATER_CLARITY; }
-// Single-scattering albedo toward the viewer: small. Most sunlight goes down into the water,
-// so open water looks dark blue-green from above (at 4x this it looked pale cyan).
-vec3 waterScatterColor() { return vec3(0.004, 0.022, 0.028); }
+// Water color presets. Absorption per block (which colors die first with depth) and the color
+// the water body scatters back toward the viewer.
+#if WATER_COLOR == 0          // blue river/lake (reference: Sildur's Vibrant 1.51)
+vec3 waterAbsorption()   { return vec3(0.70, 0.30, 0.17) / WATER_CLARITY; }
+vec3 waterScatterColor() { return vec3(0.010, 0.045, 0.090); }
+vec3 waterReflTint()     { return vec3(0.80, 0.92, 1.00); }
+#elif WATER_COLOR == 1        // tropical turquoise
+vec3 waterAbsorption()   { return vec3(0.55, 0.14, 0.12) / WATER_CLARITY; }
+vec3 waterScatterColor() { return vec3(0.006, 0.050, 0.060); }
+vec3 waterReflTint()     { return vec3(0.85, 1.00, 0.98); }
+#else                         // green
+vec3 waterAbsorption()   { return vec3(0.60, 0.22, 0.40) / WATER_CLARITY; }
+vec3 waterScatterColor() { return vec3(0.015, 0.055, 0.030); }
+vec3 waterReflTint()     { return vec3(0.88, 1.00, 0.88); }
+#endif
+
+// Light level inside water at the camera (sun/moon + sky, scaled by how much sky the eye sees).
+float underwaterLight() {
+    vec3 direct, ambientSky;
+    lightColors(direct, ambientSky);
+    float sky = float(eyeBrightnessSmooth.y) / 240.0;
+    return 0.03 + (dot(direct, vec3(0.3, 0.5, 0.2)) * 0.35 + dot(ambientSky, vec3(0.3, 0.5, 0.2)) * 2.0) * sky;
+}
+
+vec3 underwaterFogColor() { return waterScatterColor() * 2.2 * underwaterLight(); }
 
 void main() {
     vec3 color = texture2D(colortex0, texcoord).rgb;
@@ -159,20 +185,39 @@ void main() {
         vec3 floorColor = texture2D(colortex0, refrUV).rgb;
 
         float thickness = max(linearize(floorDepth) - surfaceDist, 0.0);
-        if (floorDepth >= 1.0) thickness = 64.0;                 // looking into open water / sky
-        if (isEyeInWater == 1) thickness = 0.0;                  // under water: fog handles it
+        // Vertical faces (waterfalls, sides of flowing water) are thin: whatever is behind them is
+        // seen through ~1 block of water, not through the whole distance to it.
+        vec3 nPlayer = mat3(gbufferModelViewInverse) * n;
+        bool vertical = abs(nPlayer.y) < 0.6;
+        if (floorDepth >= 1.0) thickness = vertical ? 1.0 : 64.0;   // sky behind: open water
+        if (vertical) thickness = min(thickness, 1.0);
         vec3 T = exp(-waterAbsorption() * thickness);
-        vec3 under = floorColor * T + waterScatterColor() * waterData.a * (vec3(1.0) - T);
+        vec3 under = floorColor * T + waterScatterColor() * waterData.g * (vec3(1.0) - T);
 
-        vec3 refl = waterData.rgb;
+        // Reflection: sky (+ sun glint) unless SSR finds scene geometry.
+        vec3 Rv = reflect(normalize(viewPos), n);
+        vec3 Rp = mat3(gbufferModelViewInverse) * Rv;
+        // Grazing reflections would show the almost white horizon; a rough surface averages over
+        // a cone that reaches higher, bluer sky -> tilt the lookup up a little.
+        Rp.y = max(abs(Rp.y), 0.08);
+        vec3 direct, ambientSky;
+        lightColors(direct, ambientSky);
+        vec3 refl = (skyReflection(normalize(Rp)) * waterData.b * 0.7 + direct * waterData.r * 2.5) * waterReflTint();
   #ifdef WATER_REFLECTIONS
-        vec3 R = reflect(normalize(viewPos), n);
-        vec3 hit = traceSSR(viewPos, R, dither);
-        if (hit.z > 0.5) {
-            vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit.xy) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), hit.xy));
-            refl = mix(refl, texture2D(colortex0, hit.xy).rgb, edge.x * edge.y);
+        if (isEyeInWater == 0) {
+            vec3 hit = traceSSR(viewPos, Rv, dither);
+            if (hit.z > 0.5) {
+                vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit.xy) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), hit.xy));
+                refl = mix(refl, texture2D(colortex0, hit.xy).rgb * waterReflTint(), edge.x * edge.y);
+            }
         }
   #endif
+        if (isEyeInWater == 1) {
+            // Looking up at the surface: the world above, tinted; beyond the critical angle the
+            // surface mirrors the water body (total internal reflection).
+            under = floorColor * vec3(0.45, 0.72, 0.95);
+            refl = underwaterFogColor();
+        }
         color = mix(under, refl, fresnel);
   #if DEBUG_VIEW == 6
         color = floorColor;
@@ -189,12 +234,15 @@ void main() {
         }
     }
 
-    // Underwater: everything is seen through water.
+    // Underwater: everything up to the surface (or the floor) is seen through water fog.
     if (isEyeInWater == 1) {
         float dist = depth0 >= 1.0 ? 96.0 : linearize(depth0);
-        vec3 T = exp(-waterAbsorption() * dist);
-        float light = 0.05 + 1.2 * float(eyeBrightnessSmooth.y) / 240.0;
-        color = color * T + waterScatterColor() * light * (vec3(1.0) - T);
+        // Through the surface (world above): add a fixed amount, so it reads as seen from inside
+        // the water rather than through a window.
+        if (water.z > 0.0) dist += 6.0;
+        vec3 ext = (waterAbsorption() * 0.6 + 0.10) * UNDERWATER_FOG_DENSITY;
+        vec3 T = exp(-ext * dist);
+        color = color * T + underwaterFogColor() * (vec3(1.0) - T);
     }
 
 #if DEBUG_VIEW == 8
