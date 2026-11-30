@@ -7,6 +7,7 @@
 //   GB_ENTITY_COLOR - apply entityColor (hurt/creeper flash)
 //   GB_TERRAIN      - has mc_Entity block ids
 //   GB_HAND         - first-person hand
+//   GB_WEATHER      - rain/snow: bright, translucent streaks
 //   GB_DISCARD      - draw nothing (vanilla sky dome/stars; see lib/sky.glsl)
 //
 // Deferred programs write: colortex0 = albedo (gamma), colortex1 = player-space normal,
@@ -81,7 +82,15 @@ void main() {
 
 #if defined(GB_FORWARD)
     float dither = interleavedGradientNoise(gl_FragCoord.xy);
+  #ifdef GB_WEATHER
+    // Rain/snow: thin, bright streaks lit by the sky, not dark lit surfaces.
+    vec3 direct, ambientSky;
+    lightColors(direct, ambientSky);
+    vec3 lit = toLinear(color.rgb) * (ambientSky * 2.5 + direct * 0.3 + vec3(0.03)) * (0.3 + 0.7 * lmcoord.y);
+    color.a *= 0.45;
+  #else
     vec3 lit = shade(toLinear(color.rgb), n, lmcoord, playerPos, material, dither);
+  #endif
     lit = applyFog(lit, playerPos);
   #if DEBUG_VIEW == 2
     lit *= dimensionDebugColor();

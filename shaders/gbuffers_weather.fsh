@@ -3,5 +3,6 @@
 #define FSH
 #define DIM_OVERWORLD
 #define GB_FORWARD
+#define GB_WEATHER
 #include "/program/gbuffers_generic.glsl"
 /* DRAWBUFFERS:0 */

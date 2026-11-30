@@ -71,16 +71,17 @@ vec3 skyBase(vec3 dir) {
 }
 
 vec3 drawStars(vec3 dir) {
-#if defined(STARS) && defined(DIM_OVERWORLD)
+#ifdef STARS
+  #if defined(DIM_OVERWORLD)
     float night = 1.0 - smoothstep(-0.20, 0.05, sunElevation());
     if (night <= 0.0 || dir.y <= 0.0) return vec3(0.0);
     vec3 p = floor(dir * 220.0);
     float h = fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
     float star = smoothstep(0.9965, 1.0, h);
     return vec3(0.75, 0.85, 1.0) * star * 0.6 * night * (1.0 - rainStrength) * smoothstep(0.0, 0.15, dir.y);
-#else
-    return vec3(0.0);
+  #endif
 #endif
+    return vec3(0.0);
 }
 
 vec3 drawSun(vec3 dir) {
@@ -96,7 +97,8 @@ vec3 drawSun(vec3 dir) {
 
 // Returns rgb = cloud color, a = coverage (0..1) for a sky direction.
 vec4 drawClouds(vec3 dir) {
-#if defined(CLOUDS) && defined(DIM_OVERWORLD)
+#ifdef CLOUDS
+  #if defined(DIM_OVERWORLD)
     if (dir.y <= 0.01) return vec4(0.0);
     float camY = cameraPosition.y;
     if (camY > CLOUD_HEIGHT) return vec4(0.0);
@@ -121,9 +123,9 @@ vec4 drawClouds(vec3 dir) {
     col = mix(col, skyBase(dir), 0.25);                     // a bit of aerial perspective
     col = mix(col, vec3(dot(col, vec3(0.33))) * 0.6, rainStrength * 0.7);
     return vec4(col, d * 0.92);
-#else
-    return vec4(0.0);
+  #endif
 #endif
+    return vec4(0.0);
 }
 
 // Full sky for a direction. includeSun: false for reflections that add their own specular.

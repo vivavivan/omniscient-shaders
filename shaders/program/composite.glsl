@@ -1,6 +1,10 @@
-// composite: screen-space reflections on water.
-// The water pass already reflected the sky; here we replace that sky reflection with the
-// actual scene wherever the reflected ray hits on-screen geometry.
+// composite: water (refraction, per-channel absorption, scattering, reflection incl. SSR)
+// and underwater fog. Water data comes from gbuffers_water via colortex3/colortex4.
+
+/*
+const int colortex4Format = RGBA16F;
+const vec4 colortex4ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+*/
 
 #include "/lib/common.glsl"
 #include "/lib/shadow.glsl"
@@ -19,6 +23,9 @@ void main() {
 #ifdef FSH
 uniform sampler2D colortex0;
 uniform sampler2D colortex3;
+uniform sampler2D colortex4;
+uniform int isEyeInWater;
+uniform ivec2 eyeBrightnessSmooth;
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1;
 uniform mat4 gbufferProjection;
@@ -82,35 +89,69 @@ vec3 traceSSR(vec3 viewPos, vec3 dir, float dither) {
     return vec3(0.0);
 }
 
+// Absorption per block of water (red goes first -> turquoise, darker with depth).
+vec3 waterAbsorption() { return vec3(0.34, 0.095, 0.065) / WATER_CLARITY; }
+vec3 waterScatterColor() { return vec3(0.015, 0.065, 0.080); }
+
 void main() {
     vec3 color = texture2D(colortex0, texcoord).rgb;
-
-#if defined(WATER_REFLECTIONS)
     vec4 water = texture2D(colortex3, texcoord);
-    if (water.z > 0.0) {
-        float depth = texture2D(depthtex0, texcoord).x;
-        vec3 viewPos = viewFromScreen(vec3(texcoord, depth));
-        vec3 n = decodeNormal(water.xy);
-        vec3 V = normalize(viewPos);
-        vec3 R = reflect(V, n);
-        float fresnel = water.z;
-        float dither = interleavedGradientNoise(gl_FragCoord.xy);
+    float depth0 = texture2D(depthtex0, texcoord).x;
+    float dither = interleavedGradientNoise(gl_FragCoord.xy);
 
+    if (water.z > 0.0) {
+        vec3 viewPos = viewFromScreen(vec3(texcoord, depth0));
+        vec3 n = decodeNormal(water.xy);
+        float fresnel = water.z;
+        vec4 waterData = texture2D(colortex4, texcoord);
+        float surfaceDist = -viewPos.z;
+
+        // Refraction: shift the lookup of the floor by the wave normal; only accept the shifted
+        // sample if it is also behind the water surface (else objects in front would bleed in).
+        vec2 offset = n.xy * 0.035 / (1.0 + surfaceDist * 0.05);
+        vec2 refrUV = clamp(texcoord + offset, vec2(0.001), vec2(0.999));
+        float floorDepth = texture2D(depthtex1, refrUV).x;
+        if (floorDepth < depth0) { refrUV = texcoord; floorDepth = texture2D(depthtex1, texcoord).x; }
+        vec3 floorColor = texture2D(colortex0, refrUV).rgb;
+
+        float thickness = max(linearize(floorDepth) - surfaceDist, 0.0);
+        if (floorDepth >= 1.0) thickness = 64.0;                 // looking into open water / sky
+        if (isEyeInWater == 1) thickness = 0.0;                  // under water: fog handles it
+        vec3 T = exp(-waterAbsorption() * thickness);
+        vec3 under = floorColor * T + waterScatterColor() * waterData.a * (vec3(1.0) - T);
+
+        vec3 refl = waterData.rgb;
+  #ifdef WATER_REFLECTIONS
+        vec3 R = reflect(normalize(viewPos), n);
         vec3 hit = traceSSR(viewPos, R, dither);
         if (hit.z > 0.5) {
-            vec3 hitColor = texture2D(colortex0, hit.xy).rgb;
-            vec3 Rp = mat3(gbufferModelViewInverse) * R;
-            Rp.y = abs(Rp.y);
-            vec3 skyRefl = skyColor(Rp, false) * water.w * water.w;
-            // fade near the screen border to hide the missing off-screen data
             vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit.xy) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), hit.xy));
-            float fade = edge.x * edge.y;
-            color += fresnel * (hitColor - skyRefl) * fade;
-            color = max(color, vec3(0.0));
+            refl = mix(refl, texture2D(colortex0, hit.xy).rgb, edge.x * edge.y);
+        }
+  #endif
+        color = mix(under, refl, fresnel);
+  #if DEBUG_VIEW == 6
+        color = floorColor;
+  #elif DEBUG_VIEW == 7
+        color = vec3(thickness / 16.0, floorDepth >= 1.0 ? 1.0 : 0.0, water.z);
+  #endif
+        if (isEyeInWater == 0) {
+            vec3 playerPos = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz;
+            color = applyFog(color, playerPos);
         }
     }
-#endif
 
+    // Underwater: everything is seen through water.
+    if (isEyeInWater == 1) {
+        float dist = depth0 >= 1.0 ? 96.0 : linearize(depth0);
+        vec3 T = exp(-waterAbsorption() * dist);
+        float light = 0.05 + 1.2 * float(eyeBrightnessSmooth.y) / 240.0;
+        color = color * T + waterScatterColor() * light * (vec3(1.0) - T);
+    }
+
+#if DEBUG_VIEW == 8
+    color = vec3(water.xy, water.z * 4.0);           // raw colortex3: normal enc (rg), fresnel (b)
+#endif
     gl_FragData[0] = vec4(color, 1.0);
 }
 #endif

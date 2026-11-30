@@ -3,4 +3,4 @@
 #define FSH
 #define DIM_NETHER
 #include "/program/gbuffers_water.glsl"
-/* DRAWBUFFERS:03 */
+/* DRAWBUFFERS:034 */

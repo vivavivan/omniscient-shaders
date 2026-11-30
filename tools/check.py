@@ -128,6 +128,25 @@ def parse_profiles():
     return {name: resolve(name) for name in raw}
 
 
+def lint_switches(options):
+    """OptiFine M6_pre2 marks a boolean option as unused ("Invalid option") unless some line
+    uses it as '#ifdef NAME' or '#ifndef NAME'; '#if defined(NAME)' does not count."""
+    used = set()
+    for path in all_source_files():
+        with open(path) as fh:
+            for line in fh:
+                m = re.match(r'\s*#ifn?def\s+([A-Za-z_][A-Za-z0-9_]*)', line)
+                if m:
+                    used.add(m.group(1))
+    fails = 0
+    for name, (default, allowed) in sorted(options.items()):
+        if allowed is None and name not in used:
+            print(f"FAIL [lint] switch option {name} is never used as '#ifdef {name}' "
+                  f"(OptiFine M6 would reject it as 'Invalid option')")
+            fails += 1
+    return fails
+
+
 # ---------------------------------------------------------------- expansion
 
 class Expander:
@@ -216,6 +235,7 @@ def main():
     ensure_gltest()
     exts = gl_extensions()
     options = collect_options()
+    lint_fail = lint_switches(options)
     profiles = {"DEFAULT": {}}
     profiles.update(parse_profiles())
     if args.profile:
@@ -225,7 +245,7 @@ def main():
 
     out_root = os.path.join(BUILD, "expanded")
     shutil.rmtree(out_root, ignore_errors=True)
-    total_fail = 0
+    total_fail = lint_fail
     for prof, settings in profiles.items():
         for dim in dims:
             src_dir = os.path.join(SHADERS, dim)

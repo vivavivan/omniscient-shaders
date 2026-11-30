@@ -73,15 +73,22 @@ vec3 directTransmittance(vec3 normal, vec2 lm, vec3 playerPos, float material, f
 #if defined(DIM_NETHER)
     transmit = vec3(0.0);
 #else
-  #if defined(SHADOWS)
+  #ifdef SHADOWS
     if (material != MAT_HAND && NdotL > 0.0) {
         vec3 biasNormal = material == MAT_FOLIAGE ? vec3(0.0, 1.0, 0.0) : normal;
         transmit = shadowLookup(playerPos, biasNormal, NdotL, dither);
     }
   #endif
   #if defined(DIM_OVERWORLD)
-    // No direct sunlight deep inside caves, also beyond the shadow map range.
-    transmit *= smoothstep(0.0, 0.35, lm.y);
+    // Skylight as a cave detector only where the shadow map cannot answer (beyond its range or
+    // shadows off). Inside the range it would wrongly darken e.g. sunlit river beds: water
+    // lowers the vanilla skylight value although sunlight reaches the floor.
+    #ifdef SHADOWS
+    float outside = shadowRangeFade(playerPos);
+    #else
+    float outside = 1.0;
+    #endif
+    transmit *= mix(1.0, smoothstep(0.0, 0.35, lm.y), outside);
   #endif
 #endif
     return transmit;

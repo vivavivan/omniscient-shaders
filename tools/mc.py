@@ -11,6 +11,7 @@ Requires: iTerm allowed under Privacy & Security -> Device Control and Data Acce
   tools/mc.py scene NAME           run a predefined test scene and take a screenshot
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.path.join(ROOT, "build", "shots")
 GAME_PROCESS = "java"
 
-KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49}
+KEYCODES = {"esc": 53, "f1": 122, "f2": 120, "f3": 99, "return": 36, "t": 17, "slash": 44, "space": 49, "r": 15}
 
 
 def osa(script):
@@ -50,12 +51,30 @@ def type_text(text):
 
 
 def cmd(command):
-    key("t")                     # open chat
-    time.sleep(0.4)
-    type_text(command)
-    time.sleep(0.2)
-    key("return")
-    time.sleep(0.5)
+    """Run a slash command. Opens chat with "/" (pre-fills the slash) and types the rest.
+
+    Only the first step re-checks focus: re-focusing between keystrokes can cost a Space switch,
+    and if chat is not open yet, typed letters become movement keys (w/a/s/d/e...).
+    To keep that failure harmless, wait generously for the chat box before typing.
+    """
+    if not command.startswith("/"):
+        sys.exit("only slash commands are supported")
+    focus_game()
+    osa(f'tell application "System Events" to key code {KEYCODES["slash"]}')
+    time.sleep(1.0)
+    front = osa('tell application "System Events" to get name of first process whose frontmost is true')
+    if front != GAME_PROCESS:
+        sys.exit(f"abort: frontmost app is '{front}', not the game")
+    # Typing goes through the keyboard layout. On a German layout "~" and "@" are dead keys /
+    # different keys and come out wrong, and Cmd+V paste is not seen by LWJGL 2. So only allow
+    # characters that are safe on any layout: use absolute coordinates instead of "~".
+    rest = command[1:]
+    if not re.fullmatch(r"[A-Za-z0-9 ._\-]*", rest):
+        sys.exit(f"unsafe characters in command (allowed: letters, digits, space . _ -): {rest!r}")
+    osa(f'tell application "System Events" to keystroke "{rest}"')
+    time.sleep(0.3)
+    osa(f'tell application "System Events" to key code {KEYCODES["return"]}')
+    time.sleep(0.6)
 
 
 def click(px, py, ref_width=1280):
@@ -111,6 +130,31 @@ def shot(name):
     return path
 
 
+def key_combo(hold, press):
+    """Hold key `hold` while pressing `press` (e.g. F3+R), via CoreGraphics keyboard events."""
+    import ctypes
+    import ctypes.util
+    focus_game()
+    cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+    cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+    cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+    cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+    cg.CFRelease.argtypes = [ctypes.c_void_p]
+    for code, down in ((KEYCODES[hold], True), (KEYCODES[press], True),
+                       (KEYCODES[press], False), (KEYCODES[hold], False)):
+        ev = cg.CGEventCreateKeyboardEvent(None, code, down)
+        cg.CGEventPost(0, ev)
+        cg.CFRelease(ev)
+        time.sleep(0.12)
+
+
+def reload_shaders():
+    """Keyboard-only shader reload (F3+R). No mouse clicks: a click that misses a menu would
+    attack/break blocks in the world."""
+    key_combo("f3", "r")
+    time.sleep(4.0)
+
+
 # name -> list of chat commands, then wait seconds before the screenshot
 SCENES = {
     "noon":    (["/time set 6000", "/weather clear"], 2.0),
@@ -144,6 +188,8 @@ if __name__ == "__main__":
     elif action == "focus":
         focus_game()
     elif action == "click":
-        click(float(args[0]), float(args[1]))
+        sys.exit("clicks are disabled: they can break blocks if a menu is not open")
+    elif action == "reload":
+        reload_shaders()
     else:
         sys.exit(__doc__)

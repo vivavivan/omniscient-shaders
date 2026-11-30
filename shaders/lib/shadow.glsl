@@ -25,6 +25,13 @@ uniform sampler2DShadow shadowtex1;
 uniform sampler2D shadowcolor0;
 #endif
 
+// 0 inside the shadow map, 1 outside (smooth border). Inside, the shadow map is the only
+// authority on occlusion; outside, callers fall back to the skylight heuristic.
+float shadowRangeFade(vec3 playerPos) {
+    vec3 sp = (shadowProjection * (shadowModelView * vec4(playerPos, 1.0))).xyz;
+    return smoothstep(0.85, 0.98, max(abs(sp.x), abs(sp.y)));
+}
+
 // Returns light transmittance (rgb) for a player-space position.
 vec3 shadowLookup(vec3 playerPos, vec3 normal, float NdotL, float dither) {
     // World size of one shadow texel at the map center, before distortion.

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### 2026-11-30 – Schritt 4: Ingame-Review mit Automatisierung
+- **Testwerkzeug** `tools/mc.py`: Claude steuert das Spiel selbst (Chat-Befehle, F1/F3, F3+R-Shader-Reload, Fenster-Screenshots). Nur Tastatur, keine Mausklicks (ein verfehlter Klick würde in der Welt angreifen/abbauen). Befehle nur mit layout-sicheren Zeichen (deutsches Layout: `~`/`@` sind Dead Keys).
+- **Belichtung:** Mittag war überbelichtet → Sonne 3.0 → 1.4, Himmelslicht gesenkt; Himmel/Wolken unabhängig vom Sonnen-Regler.
+- **Fix:** On/Off-Optionen (`SHADOWS`, `CLOUDS`, `STARS`, `WATER_REFLECTIONS`) wurden von OptiFine M6 als „Invalid option“ verworfen, weil sie nur per `#if defined(...)` benutzt wurden. M6 erkennt nur `#ifdef`. Neue Lint-Regel in `tools/check.py`.
+- **Wasser neu:** glatte analytische Wellen (keine „Alufolie“ mehr), Fresnel gedeckelt; Wasser schreibt Daten statt zu blenden, `composite` kombiniert Refraktion, Absorption pro Farbkanal (türkis, dunkler mit Tiefe), Streuung, Reflexion (SSR/Himmel) und Unterwasser-Nebel.
+- **Fix:** Flussbett war schwarz: Skylight-Höhlenerkennung gilt nur noch außerhalb der Shadow Map.
+- **Fix:** Legacy-Alpha-Test verwarf Wasser-Fragmente (`alphaTest.gbuffers_water=off`).
+- **Regen:** helle, transparente Tropfen statt dunkler Striche.
+- Debug-Ansichten 6–8 (Flussbett, Wassertiefe, Wasserpuffer).
+- Hinweis aus dem Test: Spiel lief mit Smooth Lighting AUS (Ursache für „ein Schatten pro Block“) → auf Maximum gestellt.
+
 ### 2026-11-30 – Schritt 3: Himmel, Wasser, Fixes nach erstem Ingame-Test
 - **Fix Nether-Flackern:** NaN durch `normalize(0)` der Lichtrichtung abgesichert, NaN-Schutz im `final`.
 - **Fix Horizontlinie:** Vanilla-Himmel ersetzt durch prozeduralen Himmel (Gradient, Dämmerungsband, Mie-Glühen, Sonnenscheibe, Sterne, 2D-Wolken). Nebel nimmt die Himmelsfarbe am Horizont an.
@@ -28,4 +39,6 @@
 | 4 | Ob Lunar mit voller Retina-Auflösung rendert, ist unklar | offen |
 | 5 | End: Schatten ändern sich beim Drehen | vermutlich OptiFine `shadowClipFrustrum=true`, Test ausstehend |
 | 6 | Wolken haben am Horizont kein Mipmapping → werden dort ausgeblendet | bewusst |
-| 7 | Noch keine Refraktion unter der Wasseroberfläche, kein Bloom/Lens Flare beim Blick in die Sonne | geplant |
+| 7 | Kein Bloom/Lens Flare/volumetrisches Licht beim Blick in die Sonne | geplant (nächster Schritt) |
+| 8 | Nur 17–25 FPS bei Sichtweite 32 + Profil High (Auflösung 1728×1084) | offen, Performance-Analyse folgt |
+| 9 | `program.shadow.enabled=SHADOWS`: Ausdruck-Parser kannte die Option nicht (Folge von „Invalid option“), nach Fix erneut prüfen | offen |

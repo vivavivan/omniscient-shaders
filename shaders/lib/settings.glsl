@@ -44,4 +44,4 @@ const float sunPathRotation = -25.0;  // [-40.0 -30.0 -25.0 -20.0 -10.0 0.0 10.0
 #define EXPOSURE 1.0                  // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6 2.0]
 
 // ---- Debug --------------------------------------------------------------------
-#define DEBUG_VIEW 0                  // [0 1 2 3 4 5] 0 off, 1 lightmap, 2 dimension, 3 normals, 4 shadows, 5 shadow color
+#define DEBUG_VIEW 0                  // [0 1 2 3 4 5 6 7 8] 0 off, 1 lightmap, 2 dimension, 3 normals, 4 shadows, 5 shadow color, 6 water floor, 7 water depth, 8 water buffer
